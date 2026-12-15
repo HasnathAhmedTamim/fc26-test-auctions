@@ -42,7 +42,7 @@ describe("POST /api/auth/register", () => {
     const json = await res.json();
 
     expect(res.status).toBe(409);
-    expect(json.error).toBe("User already exists");
+    expect(json.error).toBe("Could not create account");
     expect(findOneMock).toHaveBeenCalledWith(
       { email: "manager@example.com" },
       { projection: { _id: 1 } }

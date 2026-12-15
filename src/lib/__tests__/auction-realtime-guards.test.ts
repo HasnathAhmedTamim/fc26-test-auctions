@@ -64,13 +64,15 @@ describe("auction realtime guards", () => {
   });
 
   it("builds atomic filter used for race-safe bids", () => {
-    const filter = buildAtomicBidFilter("room-1", 250);
+    const now = new Date("2026-01-01T00:00:00Z");
+    const filter = buildAtomicBidFilter("room-1", 250, now);
 
     expect(filter).toEqual({
       roomId: "room-1",
       status: "live",
       currentBid: 250,
       currentPlayer: { $ne: null },
+      $or: [{ endsAt: null }, { endsAt: { $gt: now } }],
     });
   });
 
