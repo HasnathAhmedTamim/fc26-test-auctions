@@ -12,10 +12,7 @@ export function useLiveAuctionRoom(enabled: boolean) {
   const [room, setRoom] = useState<LiveAuctionRoom | null>(null);
 
   useEffect(() => {
-    if (!enabled) {
-      setRoom(null);
-      return;
-    }
+    if (!enabled) return;
 
     let cancelled = false;
 
@@ -48,5 +45,5 @@ export function useLiveAuctionRoom(enabled: boolean) {
     };
   }, [enabled]);
 
-  return room;
+  return enabled ? room : null;
 }

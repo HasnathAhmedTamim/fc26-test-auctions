@@ -38,7 +38,7 @@ export type BidEntry = {
 
 export type AuctionRoomState = {
   roomId: string;
-  status: "waiting" | "live" | "sold" | "paused" | "ended";
+  status: "waiting" | "live" | "sold" | "paused" | "settling" | "ended";
   timer: number;
   currentPlayer: AuctionPlayer | null;
   currentBid: number;

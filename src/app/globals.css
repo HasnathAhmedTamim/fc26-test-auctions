@@ -2,18 +2,86 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/*
+ * Design tokens (dark theme only). `primary` is the emerald brand accent.
+ * Tokens are mapped into Tailwind's palette via `@theme inline` below so
+ * utilities like `bg-primary`, `border-input` and `ring-ring` resolve.
+ */
 :root {
   --background: #020617;
   --foreground: #f8fafc;
+  --card: rgb(255 255 255 / 0.05);
+  --card-foreground: #f8fafc;
+  --popover: #020617;
+  --popover-foreground: #f8fafc;
+  --primary: #10b981;
+  --primary-foreground: #020617;
+  --secondary: rgb(255 255 255 / 0.06);
+  --secondary-foreground: #f8fafc;
+  --muted: #0f172a;
+  --muted-foreground: #94a3b8;
+  --accent: rgb(255 255 255 / 0.08);
+  --accent-foreground: #f8fafc;
+  --destructive: #ef4444;
+  --border: rgb(255 255 255 / 0.1);
+  --input: rgb(255 255 255 / 0.2);
+  --ring: #34d399;
+  --radius: 0.75rem;
+
+  /* Brand extras (formerly --accent / --accent-2). */
   --surface: #08142b;
   --surface-soft: #10203f;
-  --accent: #2dd4bf;
-  --accent-2: #f59e0b;
+  --brand-teal: #2dd4bf;
+  --brand-amber: #f59e0b;
+
+  /* Layout */
+  --header-h: 4rem;
+
+  /* Motion */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-surface: var(--surface);
+  --color-surface-soft: var(--surface-soft);
 }
 
 html {
-  scroll-behavior: smooth;
   overflow-x: clip;
+  /* Keeps anchors / focus targets clear of the sticky header. */
+  scroll-padding-top: calc(var(--header-h) + 0.5rem);
+}
+
+/* Smooth scrolling only for in-page anchors, never for route changes. */
+@media (prefers-reduced-motion: no-preference) {
+  html:focus-within {
+    scroll-behavior: smooth;
+  }
+}
+
+#main-content {
+  scroll-margin-top: calc(var(--header-h) + 0.5rem);
 }
 
 * {
@@ -29,36 +97,38 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans), sans-serif;
   line-height: 1.45;
+  font-synthesis: none;
 }
 
+/* Display face (Bebas Neue ships only weight 400, so never synthesise bold). */
 h1,
 h2,
-h3,
-h4 {
+.font-display {
   font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: 400;
   letter-spacing: 0.01em;
 }
 
+h3,
+h4 {
+  font-weight: 600;
+}
+
 ::selection {
-  background: rgba(45, 212, 191, 0.35);
+  background: rgba(16, 185, 129, 0.35);
   color: #f8fafc;
 }
 
-a,
-button,
-input,
-select,
-textarea {
-  transition: all 180ms ease;
-}
-
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid rgba(45, 212, 191, 0.8);
-  outline-offset: 2px;
+@layer base {
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 .panel-glass {
@@ -67,8 +137,9 @@ textarea:focus-visible {
   backdrop-filter: blur(10px);
 }
 
+/* Transform-only entrance so text is visible (and LCP-eligible) immediately. */
 .stagger-rise {
-  animation: stagger-rise 700ms ease both;
+  animation: stagger-rise 600ms var(--ease-out-quint) both;
 }
 
 @keyframes stagger-rise {
@@ -78,6 +149,19 @@ textarea:focus-visible {
   }
   to {
     opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.rise-only {
+  animation: rise-only 600ms var(--ease-out-quint) both;
+}
+
+@keyframes rise-only {
+  from {
+    transform: translateY(12px);
+  }
+  to {
     transform: translateY(0);
   }
 }
@@ -99,7 +183,7 @@ textarea:focus-visible {
 }
 
 .swal2-popup {
-  border: 1px solid rgba(45, 212, 191, 0.25) !important;
+  border: 1px solid rgba(16, 185, 129, 0.25) !important;
   border-radius: 1rem !important;
   box-shadow: 0 24px 70px rgba(2, 6, 23, 0.6) !important;
   max-width: min(32rem, calc(100vw - 2rem)) !important;
@@ -118,4 +202,66 @@ textarea:focus-visible {
 .swal2-confirm,
 .swal2-cancel {
   border-radius: 0.7rem !important;
+}
+
+/* ---- Route transitions (React <ViewTransition> + Next experimental.viewTransition) ---- */
+header[data-site-header] {
+  view-transition-name: site-header;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(site-header) {
+  animation-duration: 0s;
+}
+
+::view-transition-old(page) {
+  animation: vt-fade-out var(--duration-fast) var(--ease-out-quint) both;
+}
+
+::view-transition-new(page) {
+  animation: vt-rise-in var(--duration-slow) var(--ease-out-quint) both;
+}
+
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* ---- Navigation progress bar ---- */
+@keyframes nav-progress-trickle {
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(0.85);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

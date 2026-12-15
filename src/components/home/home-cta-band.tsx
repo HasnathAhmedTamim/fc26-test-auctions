@@ -51,7 +51,7 @@ export function HomeCtaBand({ isLoggedIn, role }: HomeCtaBandProps) {
           <div className="mt-6 flex flex-wrap gap-3">
             {isLoggedIn ? (
               <>
-                <Button asChild className="bg-emerald-500 text-black hover:bg-emerald-400">
+                <Button asChild>
                   <Link href="/dashboard">Go to Dashboard</Link>
                 </Button>
                 {role === "admin" ? (
@@ -59,19 +59,19 @@ export function HomeCtaBand({ isLoggedIn, role }: HomeCtaBandProps) {
                     <Link href="/admin">Admin Panel</Link>
                   </Button>
                 ) : null}
-                <Button asChild variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10">
+                <Button asChild variant="outline">
                   <Link href="/players">Explore Players</Link>
                 </Button>
               </>
             ) : (
               <>
-                <Button asChild className="bg-emerald-500 text-black hover:bg-emerald-400">
+                <Button asChild>
                   <Link href="/register">Create Account</Link>
                 </Button>
-                <Button asChild variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10">
+                <Button asChild variant="outline">
                   <Link href="/login">Login</Link>
                 </Button>
-                <Button asChild variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10">
+                <Button asChild variant="outline">
                   <Link href="/players">Browse Players</Link>
                 </Button>
               </>

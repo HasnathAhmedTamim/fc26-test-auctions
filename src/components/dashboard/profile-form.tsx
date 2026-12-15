@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { showErrorAlert, showSuccessAlert } from "@/lib/alerts";
@@ -14,14 +14,17 @@ type ProfileData = {
 export function ProfileForm({ initial }: { initial: ProfileData }) {
   const router = useRouter();
   const [name, setName] = useState(initial.name);
+  const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
 
-  useEffect(() => {
+  const [syncedName, setSyncedName] = useState(initial.name);
+  if (syncedName !== initial.name) {
+    setSyncedName(initial.name);
     setName(initial.name);
-  }, [initial.name]);
+  }
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -29,6 +32,11 @@ export function ProfileForm({ initial }: { initial: ProfileData }) {
 
     if (!name.trim()) {
       setError("Name is required.");
+      return;
+    }
+
+    if (password && !currentPassword) {
+      setError("Enter your current password to change it.");
       return;
     }
 
@@ -48,7 +56,7 @@ export function ProfileForm({ initial }: { initial: ProfileData }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim(),
-          ...(password ? { password } : {}),
+          ...(password ? { password, currentPassword } : {}),
         }),
       });
 
@@ -60,6 +68,7 @@ export function ProfileForm({ initial }: { initial: ProfileData }) {
         return;
       }
 
+      setCurrentPassword("");
       setPassword("");
       setConfirmPassword("");
       await showSuccessAlert("Profile updated", "Your changes have been saved.");
@@ -83,7 +92,7 @@ export function ProfileForm({ initial }: { initial: ProfileData }) {
         <input
           value={initial.email}
           disabled
-          className="w-full rounded-2xl border border-white/10 bg-slate-950 px-4 py-3 text-slate-500"
+          className="w-full rounded-2xl border border-white/10 bg-slate-950 px-4 py-3 text-slate-400"
         />
       </label>
       <label className="block">
@@ -91,7 +100,7 @@ export function ProfileForm({ initial }: { initial: ProfileData }) {
         <input
           value={initial.role}
           disabled
-          className="w-full rounded-2xl border border-white/10 bg-slate-950 px-4 py-3 text-slate-500 capitalize"
+          className="w-full rounded-2xl border border-white/10 bg-slate-950 px-4 py-3 text-slate-400 capitalize"
         />
       </label>
       <label className="block">
@@ -104,6 +113,19 @@ export function ProfileForm({ initial }: { initial: ProfileData }) {
           className="w-full rounded-2xl border border-white/10 bg-slate-900 px-4 py-3 outline-none focus:border-emerald-400/60"
         />
       </label>
+      {password ? (
+        <label className="block">
+          <span className="mb-1 block text-sm text-slate-300">Current password</span>
+          <input
+            type="password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+            className="w-full rounded-2xl border border-white/10 bg-slate-900 px-4 py-3 outline-none focus:border-emerald-400/60"
+          />
+        </label>
+      ) : null}
       <label className="block">
         <span className="mb-1 block text-sm text-slate-300">Confirm new password</span>
         <input
@@ -114,7 +136,7 @@ export function ProfileForm({ initial }: { initial: ProfileData }) {
         />
       </label>
       {error ? <p className="text-sm text-red-400">{error}</p> : null}
-      <Button disabled={isPending} className="bg-emerald-500 text-black hover:bg-emerald-400">
+      <Button disabled={isPending}>
         {isPending ? "Saving..." : "Save profile"}
       </Button>
     </form>

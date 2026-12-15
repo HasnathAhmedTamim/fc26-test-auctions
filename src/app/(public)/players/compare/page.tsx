@@ -4,7 +4,7 @@ import { Container } from "@/components/layout/container";
 import CompareClient from "./compare-client";
 
 export const metadata: Metadata = {
-  title: "Compare Players | FC26 Auction",
+  title: "Compare Players",
   description: "Compare FC player attributes side by side before bidding.",
 };
 

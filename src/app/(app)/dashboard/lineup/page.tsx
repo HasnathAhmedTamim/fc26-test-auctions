@@ -10,7 +10,7 @@ export default function DashboardLineupPage() {
         </p>
       </div>
 
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-slate-400">
         Tip: Drag from bench to pitch, drag players back to bench, then save.
       </p>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { addTransitionType, startTransition, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -126,13 +126,19 @@ export default function CompareClient() {
     const current = searchParams.toString();
     if (next === current) return;
 
-    router.replace(next ? `/players/compare?${next}` : "/players/compare", { scroll: false });
+    startTransition(() => {
+      // Tagged so the root <ViewTransition> doesn't crossfade the page on slot changes.
+      addTransitionType("filter-update");
+      router.replace(next ? `/players/compare?${next}` : "/players/compare", { scroll: false });
+    });
   }, [selectedIds, players.length, router, searchParams]);
 
   const selectedPlayers = useMemo(
     () => selectedIds.map((id) => players.find((player) => player.id === id) ?? null),
     [players, selectedIds]
   );
+
+  const selectedCount = selectedPlayers.filter(Boolean).length;
 
   const chosenPlayerIds = useMemo(() => new Set(selectedIds.filter(Boolean)), [selectedIds]);
 
@@ -211,9 +217,8 @@ export default function CompareClient() {
               type="button"
               size="sm"
               variant="outline"
-              className="border-white/20 bg-transparent text-white hover:bg-white/10"
               onClick={() => void copyCompareLink()}
-            >
+>
               {copied ? "Link copied!" : "Copy compare link"}
             </Button>
           </div>
@@ -242,6 +247,22 @@ export default function CompareClient() {
           </div>
         </div>
 
+        {selectedCount === 0 && !loading ? (
+          <div className="mt-8 rounded-3xl border border-dashed border-white/20 bg-white/5 p-8 text-center">
+            <h2 className="text-xl font-bold">No players selected yet</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm text-slate-400">
+              Use the slots above to search for a player, or browse the player list to find
+              candidates. Add at least two players to see a side-by-side comparison.
+            </p>
+            <Link
+              href="/players"
+              className="mt-5 inline-block rounded-xl bg-emerald-500 px-5 py-2 text-sm font-semibold text-black hover:bg-emerald-400"
+            >
+              Browse players
+            </Link>
+          </div>
+        ) : (
+          <>
         <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {selectedPlayers.map((player, idx) => (
             <div key={`card-${idx + 1}`} className="rounded-3xl border border-white/10 bg-white/5 p-4">
@@ -267,7 +288,7 @@ export default function CompareClient() {
                   </Link>
                 </>
               ) : (
-                <div className="flex h-full min-h-64 items-center justify-center rounded-2xl border border-dashed border-white/20 bg-slate-950/40 text-center text-sm text-slate-500">
+                <div className="flex h-full min-h-64 items-center justify-center rounded-2xl border border-dashed border-white/20 bg-slate-950/40 text-center text-sm text-slate-400">
                   Choose a player for slot {idx + 1}
                 </div>
               )}
@@ -316,6 +337,9 @@ export default function CompareClient() {
           </table>
         </div>
 
+          </>
+        )}
+
         {deltaComparison ? (
           <div className="mt-8 rounded-3xl border border-emerald-500/20 bg-emerald-500/5 p-5">
             <h2 className="text-lg font-bold">Quick Difference View</h2>
@@ -333,14 +357,18 @@ export default function CompareClient() {
                   <div key={`delta-${row.metric.key}`} className="rounded-xl border border-white/10 bg-black/20 p-3">
                     <p className="text-xs uppercase tracking-[0.18em] text-slate-400">{row.metric.label}</p>
                     <p className={`mt-2 text-lg font-bold ${tone}`}>{`${sign}${row.delta}`}</p>
-                    <p className="mt-1 text-xs text-slate-500">{row.targetValue} vs {row.baseValue}</p>
+                    <p className="mt-1 text-xs text-slate-400">{row.targetValue} vs {row.baseValue}</p>
                   </div>
                 );
               })}
             </div>
           </div>
         ) : (
-          <p className="mt-8 text-sm text-slate-400">Select at least two players to see quick deltas.</p>
+          selectedCount === 1 ? (
+          <p className="mt-8 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
+            Add one more player to see side-by-side differences.
+          </p>
+        ) : null
         )}
 
         {loading ? (

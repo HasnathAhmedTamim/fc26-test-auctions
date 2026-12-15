@@ -1,4 +1,7 @@
 import { Db } from "mongodb";
+import { userIdMatch } from "@/lib/db/user-id.mjs";
+import { ACTIVE_ROOM_STATUSES } from "@/lib/auction/constants";
+import { listAccessibleRooms } from "@/services/auction.service";
 
 type BoughtPlayer = {
   playerId: string;
@@ -9,7 +12,7 @@ type BoughtPlayer = {
 export async function listUserLineupRooms(db: Db, userId: string) {
   const statsRows = await db
     .collection("managerStats")
-    .find({ userId })
+    .find({ userId: userIdMatch(userId) })
     .sort({ updatedAt: -1, createdAt: -1 })
     .toArray();
 
@@ -47,10 +50,15 @@ export async function listUserLineupRooms(db: Db, userId: string) {
   return options;
 }
 
-export async function resolveUserRosterForRoom(db: Db, userId: string, roomId?: string) {
+export async function resolveUserRosterForRoom(
+  db: Db,
+  userId: string,
+  roomId?: string,
+  role: "admin" | "manager" = "manager"
+) {
   if (roomId) {
     const [stats, room] = await Promise.all([
-      db.collection("managerStats").findOne({ userId, roomId }),
+      db.collection("managerStats").findOne({ userId: userIdMatch(userId), roomId }),
       db.collection("auctionRooms").findOne({ roomId }),
     ]);
 
@@ -64,28 +72,32 @@ export async function resolveUserRosterForRoom(db: Db, userId: string, roomId?: 
     };
   }
 
-  return resolveUserRoster(db, userId);
+  return resolveUserRoster(db, userId, role);
 }
 
-export async function resolveUserRoster(db: Db, userId: string) {
+export async function resolveUserRoster(
+  db: Db,
+  userId: string,
+  role: "admin" | "manager" = "manager"
+) {
   const roomsCollection = db.collection("auctionRooms");
   const statsCollection = db.collection("managerStats");
 
-  const activeRoom = await roomsCollection.findOne(
-    { status: { $in: ["live", "waiting", "sold", "paused"] } },
-    { sort: { createdAt: -1 } }
-  );
-
+  // Newest ACTIVE room the user may access (managers: granted rooms only).
+  const accessibleRooms = await listAccessibleRooms(db, userId, role);
+  const activeRoom =
+    accessibleRooms.find((room) => ACTIVE_ROOM_STATUSES.includes(String(room.status))) ??
+    null;
   let dashboardRoom = activeRoom;
   let stats = activeRoom
     ? await statsCollection.findOne({
-        userId,
+        userId: userIdMatch(userId),
         roomId: activeRoom.roomId,
       })
     : null;
 
   if (!stats) {
-    const latestStats = await statsCollection.find({ userId })
+    const latestStats = await statsCollection.find({ userId: userIdMatch(userId) })
       .sort({ updatedAt: -1, createdAt: -1 })
       .limit(1)
       .next();
@@ -105,8 +117,12 @@ export async function resolveUserRoster(db: Db, userId: string) {
   };
 }
 
-export async function getDashboardSummary(db: Db, userId: string) {
-  const { room, stats } = await resolveUserRoster(db, userId);
+export async function getDashboardSummary(
+  db: Db,
+  userId: string,
+  role: "admin" | "manager" = "manager"
+) {
+  const { room, stats } = await resolveUserRoster(db, userId, role);
   const budgetLimit = room?.budget ?? 2000;
   const budgetSpent = stats?.budgetSpent ?? 0;
 

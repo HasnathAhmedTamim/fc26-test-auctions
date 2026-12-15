@@ -38,12 +38,14 @@ export function HomeFaq() {
                 <button
                   type="button"
                   onClick={() => setOpenIndex(open ? -1 : index)}
+                  aria-expanded={open}
+                  aria-controls={`faq-panel-${index}`}
                   className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left text-sm font-semibold sm:px-5 sm:text-base"
                 >
                   {item.q}
                   <span className="text-emerald-300">{open ? "−" : "+"}</span>
                 </button>
-                {open ? <p className="border-t border-white/10 px-5 py-4 text-sm text-slate-400">{item.a}</p> : null}
+                {open ? <p id={`faq-panel-${index}`} className="border-t border-white/10 px-5 py-4 text-sm text-slate-400">{item.a}</p> : null}
               </div>
             );
           })}

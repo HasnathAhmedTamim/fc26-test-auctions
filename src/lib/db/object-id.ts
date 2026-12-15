@@ -1,9 +1,5 @@
-import { ObjectId } from "mongodb";
+import { toObjectId as sharedToObjectId } from "@/lib/db/shared.mjs";
 
 export function toObjectId(value: string) {
-  try {
-    return new ObjectId(value);
-  } catch {
-    return null;
-  }
+  return sharedToObjectId(value);
 }

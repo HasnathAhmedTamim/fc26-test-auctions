@@ -1,12 +1,10 @@
-export const AUCTION_ROUND_TIME_KEY = "auctionRoundTimeSeconds";
-export const BID_INCREMENT_KEY = "bidIncrement";
-export const BID_COOLDOWN_KEY = "bidCooldownMs";
-
-export const DEFAULT_AUCTION_SETTINGS = {
-  roundTimeSeconds: 120,
-  bidIncrement: 10,
-  bidCooldownMs: 500,
-} as const;
+// Settings keys/defaults live in runtime-settings.mjs (shared with the socket server).
+export {
+  AUCTION_ROUND_TIME_KEY,
+  BID_INCREMENT_KEY,
+  BID_COOLDOWN_KEY,
+  DEFAULT_AUCTION_SETTINGS,
+} from "@/lib/auction/runtime-settings.mjs";
 
 export const AUCTION_SOCKET_EVENTS = {
   JOIN: "auction:join",
@@ -33,3 +31,6 @@ export const AUCTION_SOCKET_EVENTS = {
   USER_JOINED: "auction:user-joined",
   ERROR: "auction:error",
 } as const;
+
+/** Room statuses considered active for dashboards/priority room selection. */
+export const ACTIVE_ROOM_STATUSES = ["live", "waiting", "sold", "paused", "settling"];

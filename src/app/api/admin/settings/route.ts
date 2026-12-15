@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/api/read-json";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { requireAdmin } from "@/lib/roles";
@@ -50,8 +51,8 @@ export async function GET() {
       editionCounts,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to load settings";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Failed to load settings:", error);
+    return NextResponse.json({ error: "Failed to load settings" }, { status: 500 });
   }
 }
 
@@ -60,7 +61,11 @@ export async function PATCH(req: Request) {
     const access = await requireAdmin();
     if (!access.ok) return access.response;
 
-    const body = await req.json();
+    const parsedBody = await readJsonBody(req);
+
+    if (!parsedBody.ok) return parsedBody.response;
+
+    const body = parsedBody.data;
 
     const roundTimeSeconds = parseOptionalInt(body?.roundTimeSeconds);
     const bidIncrement = parseOptionalInt(body?.bidIncrement);
@@ -125,7 +130,7 @@ export async function PATCH(req: Request) {
       },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to update settings";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("Failed to update settings:", error);
+    return NextResponse.json({ error: "Failed to update settings" }, { status: 500 });
   }
 }

@@ -49,8 +49,8 @@ export function RoomsTab() {
             <Button
               type="submit"
               disabled={ctx.loading}
-              className="w-full bg-emerald-500 text-black hover:bg-emerald-400"
-            >
+              className="w-full"
+>
               {ctx.loading ? "Creating..." : "Create Room"}
             </Button>
           </form>
@@ -87,8 +87,7 @@ export function RoomsTab() {
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="border-white/20 bg-transparent text-white hover:bg-white/10"
-                        onClick={() => {
+                                        onClick={() => {
                           ctx.setSelectedRoomId(room.roomId);
                           ctx.setActiveAdminView("roster");
                         }}
@@ -146,14 +145,11 @@ export function RoomsTab() {
                       >
                         {ctx.deletingRoomId === room.roomId ? "Deleting..." : "Delete Room"}
                       </Button>
-                      <Link href={`/auction/${room.roomId}`}>
-                        <Button
-                          size="sm"
-                          className="bg-emerald-500 text-black hover:bg-emerald-400"
-                        >
+                      <Button asChild size="sm">
+<Link href={`/auction/${room.roomId}`}>
                           Enter Room
-                        </Button>
-                      </Link>
+                        </Link>
+</Button>
                     </div>
                   </div>
 
@@ -188,7 +184,7 @@ export function RoomsTab() {
                       {ctx.roomAccessLoading ? (
                         <AdminTabSkeleton rows={3} />
                       ) : ctx.roomAccessManagers.length === 0 ? (
-                        <p className="mt-3 text-xs text-slate-500">No ctx.managers available.</p>
+                        <p className="mt-3 text-xs text-slate-400">No ctx.managers available.</p>
                       ) : (
                         <div className="mt-3 grid gap-2 md:grid-cols-2">
                           {ctx.roomAccessManagers.map((manager) => (
@@ -198,7 +194,7 @@ export function RoomsTab() {
                             >
                               <div>
                                 <p className="text-sm font-semibold text-white">{manager.userName}</p>
-                                <p className="text-xs text-slate-500">{manager.email || "No email"}</p>
+                                <p className="text-xs text-slate-400">{manager.email || "No email"}</p>
                               </div>
                               <Button
                                 type="button"

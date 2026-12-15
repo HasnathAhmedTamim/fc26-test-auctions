@@ -1,3 +1,5 @@
+import { normalizeUserId, userIdMatch } from "@/lib/db/user-id.mjs";
+import { readJsonBody } from "@/lib/api/read-json";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { getDb } from "@/lib/mongodb";
@@ -34,6 +36,60 @@ function getFormationSlots(formationInput: string): LineupSlotId[] {
 
 type BoughtPlayerLocal = BoughtPlayer;
 
+const DEFENCE_POSITIONS = new Set(["CB", "LB", "RB", "LWB", "RWB"]);
+const MIDFIELD_POSITIONS = new Set(["CDM", "CM", "CAM", "LM", "RM"]);
+const ATTACK_POSITIONS = new Set(["ST", "CF", "LW", "RW"]);
+
+async function loadPositions(db: Awaited<ReturnType<typeof getDb>>, playerIds: string[]) {
+  const map = new Map<string, string>();
+  if (!playerIds.length) return map;
+  const docs = await db
+    .collection("players")
+    .find({ playerId: { $in: playerIds } })
+    .project({ playerId: 1, position: 1 })
+    .toArray();
+  for (const doc of docs) {
+    if (doc.playerId && doc.position && !map.has(String(doc.playerId))) {
+      map.set(String(doc.playerId), String(doc.position).trim().toUpperCase());
+    }
+  }
+  return map;
+}
+
+function pickAutoSlot(
+  position: string | undefined,
+  slots: LineupSlotId[],
+  taken: Set<string>,
+  lineCount: number
+): string | null {
+  const isFree = (slotId: string) => !taken.has(slotId);
+
+  if (position === "GK") {
+    return isFree("gk") ? "gk" : null;
+  }
+
+  const lineSlots = (line: number) =>
+    slots.filter((s) => s.startsWith(`line${line}-`) && isFree(s));
+  const range = (from: number, to: number) =>
+    Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
+
+  let preferredLines: number[] = [];
+  if (position && DEFENCE_POSITIONS.has(position)) preferredLines = [1];
+  else if (position && ATTACK_POSITIONS.has(position)) preferredLines = [lineCount];
+  else if (position && MIDFIELD_POSITIONS.has(position)) {
+    const mids = range(2, lineCount - 1);
+    preferredLines = position === "CAM" ? [...mids].reverse() : mids;
+  }
+
+  for (const line of preferredLines) {
+    const free = lineSlots(line);
+    if (free.length) return free[0];
+  }
+
+  // Fallback: any free outfield slot (never the GK slot).
+  return slots.find((s) => s !== "gk" && isFree(s)) ?? null;
+}
+
 export async function GET(request: NextRequest) {
   const session = await auth();
   if (!session?.user) {
@@ -61,7 +117,7 @@ export async function GET(request: NextRequest) {
     });
   }
   const lineupsCollection = db.collection("lineups");
-  const existing = await lineupsCollection.findOne({ userId: session.user.id, roomId });
+  const existing = await lineupsCollection.findOne({ userId: userIdMatch(session.user.id), roomId });
 
   const formation = (existing?.formation as LineupFormation | undefined) ?? DEFAULT_FORMATION;
   const slots = getFormationSlots(formation);
@@ -94,10 +150,20 @@ export async function GET(request: NextRequest) {
 
   if (normalizedStarters.length < 11) {
     // Auto-fill missing slots from purchased players to keep a complete initial XI.
+    // Placement is position-aware: GK only in the GK slot, outfielders in their matching line.
+    const positionById = await loadPositions(db, playersBought.map((p) => p.playerId));
+    const taken = new Set<string>(normalizedStarters.map((s) => s.slotId));
+    const lineCount = slots.reduce((max, s) => {
+      const m = /^line(\d+)-/.exec(s);
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, 0);
+
     for (const player of playersBought) {
       if (normalizedStarters.length >= 11) break;
       if (seen.has(player.playerId)) continue;
-      const slotId = slots[normalizedStarters.length] as LineupSlotId;
+      const slotId = pickAutoSlot(positionById.get(player.playerId), slots, taken, lineCount);
+      if (!slotId) continue; // stays on the bench
+      taken.add(slotId);
       normalizedStarters.push({ slotId, playerId: player.playerId });
       seen.add(player.playerId);
     }
@@ -125,7 +191,11 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await request.json();
+  const parsedBody = await readJsonBody(request);
+
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const body = parsedBody.data;
   const parsed = saveLineupSchema.safeParse(body);
 
   if (!parsed.success) {
@@ -154,7 +224,7 @@ export async function PUT(request: NextRequest) {
   }
 
   const db = await getDb();
-  const stats = await db.collection("managerStats").findOne({ userId: session.user.id, roomId });
+  const stats = await db.collection("managerStats").findOne({ userId: userIdMatch(session.user.id), roomId });
   const playersBought = Array.isArray(stats?.playersBought) ? (stats.playersBought as BoughtPlayer[]) : [];
 
   const ownedSet = new Set(playersBought.map((player) => player.playerId));
@@ -165,10 +235,10 @@ export async function PUT(request: NextRequest) {
   }
 
   await db.collection("lineups").updateOne(
-    { userId: session.user.id, roomId },
+    { userId: userIdMatch(session.user.id), roomId },
     {
       $set: {
-        userId: session.user.id,
+        userId: normalizeUserId(session.user.id),
         roomId,
         formation,
         starters,

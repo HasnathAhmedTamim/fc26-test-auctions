@@ -62,9 +62,12 @@ export function PlayerSearchPicker({
 
   const visibleOptions = filtered.slice(0, 80);
 
-  useEffect(() => {
+  // Reset the highlighted option when the query or open state changes (adjust state during render).
+  const [highlightKey, setHighlightKey] = useState({ query, open });
+  if (highlightKey.query !== query || highlightKey.open !== open) {
+    setHighlightKey({ query, open });
     setHighlightIndex(0);
-  }, [query, open]);
+  }
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -168,7 +171,7 @@ export function PlayerSearchPicker({
         onFocus={() => setOpen(true)}
         onKeyDown={handleInputKeyDown}
         placeholder={placeholder}
-        className="w-full rounded-2xl border border-white/10 bg-slate-900 px-3 py-3 text-sm outline-none placeholder:text-slate-500 focus:border-emerald-400/60"
+        className="w-full rounded-2xl border border-white/10 bg-slate-900 px-3 py-3 text-sm outline-none placeholder:text-slate-400 focus:border-emerald-400/60"
       />
 
       {open ? (
@@ -180,7 +183,7 @@ export function PlayerSearchPicker({
           className="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-white/10 bg-slate-900 shadow-xl"
         >
           {visibleOptions.length === 0 ? (
-            <p className="px-3 py-4 text-sm text-slate-500">No players match your search.</p>
+            <p className="px-3 py-4 text-sm text-slate-400">No players match your search.</p>
           ) : (
             visibleOptions.map((player, index) => {
               const disabled = isPlayerDisabled?.(player) ?? false;
@@ -201,7 +204,7 @@ export function PlayerSearchPicker({
                   onClick={() => selectPlayer(player)}
                   className={`flex w-full items-center justify-between gap-2 border-b border-white/5 px-3 py-2 text-left text-sm last:border-0 ${
                     disabled
-                      ? "cursor-not-allowed bg-slate-950/50 text-slate-600"
+                      ? "cursor-not-allowed bg-slate-950/50 text-slate-400"
                       : highlighted
                         ? "bg-emerald-500/15 text-emerald-200"
                         : value === player.id
@@ -221,7 +224,7 @@ export function PlayerSearchPicker({
             })
           )}
           {filtered.length > 80 ? (
-            <p className="px-3 py-2 text-xs text-slate-500">
+            <p className="px-3 py-2 text-xs text-slate-400">
               Showing first 80 matches — refine your search to narrow results.
             </p>
           ) : null}

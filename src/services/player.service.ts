@@ -41,7 +41,9 @@ export async function listPlayers(
   const page = Math.max(1, Number(options.page) || 1);
   const limit = Math.min(200, Math.max(1, Number(options.limit) || 24));
   const skip = (page - 1) * limit;
-  const search = options.search?.trim() ?? "";
+  // Cap length and escape regex metacharacters: the value is user input and used in $regex.
+  const search = (options.search ?? "").trim().slice(0, 50);
+  const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
   const activeEdition = await getActivePlayerEdition(db);
   const edition = options.edition?.toLowerCase() || activeEdition;
@@ -49,10 +51,10 @@ export async function listPlayers(
 
   if (search) {
     filter.$or = [
-      { name: { $regex: search, $options: "i" } },
-      { club: { $regex: search, $options: "i" } },
-      { nation: { $regex: search, $options: "i" } },
-      { position: { $regex: search, $options: "i" } },
+      { name: { $regex: escapedSearch, $options: "i" } },
+      { club: { $regex: escapedSearch, $options: "i" } },
+      { nation: { $regex: escapedSearch, $options: "i" } },
+      { position: { $regex: escapedSearch, $options: "i" } },
     ];
   }
 

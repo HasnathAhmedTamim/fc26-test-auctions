@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/api/read-json";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/roles";
 import { getDb } from "@/lib/mongodb";
@@ -26,7 +27,11 @@ export async function POST(request: NextRequest) {
   const access = await requireAdmin();
   if (!access.ok) return access.response;
 
-  const body = await request.json();
+  const parsedBody = await readJsonBody(request);
+
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const body = parsedBody.data;
   const roomId = String(body?.roomId ?? "").trim();
   const action = String(body?.action ?? "").trim();
   const userId = String(body?.userId ?? "").trim();

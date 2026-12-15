@@ -7,7 +7,7 @@ import { RegisterForm } from "@/components/auth/register-form";
 import { getSafePath, resolvePostAuthPath } from "@/lib/safe-path";
 
 export const metadata: Metadata = {
-  title: "Register | FC26 Auction",
+  title: "Register",
   description: "Create a manager account for your FC26 auction league.",
 };
 
@@ -33,7 +33,7 @@ export default async function RegisterPage({
         <div className="panel-glass rounded-3xl p-8">
           <h1 className="text-3xl font-black">Register</h1>
           <p className="mt-2 text-slate-400">Create your manager account.</p>
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-slate-400">
             New accounts are created as manager roles by default. After registering, ask your admin to
             grant room access before joining an auction.
           </p>

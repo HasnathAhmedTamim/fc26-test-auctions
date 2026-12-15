@@ -134,7 +134,7 @@ export function AdminSettingsPage() {
                   className="w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-2 text-sm outline-none"
                   required
                 />
-                <p className="mt-1 text-xs text-slate-500">Applied when rooms start and when a new player is set.</p>
+                <p className="mt-1 text-xs text-slate-400">Applied when rooms start and when a new player is set.</p>
               </div>
 
               <div>
@@ -149,7 +149,7 @@ export function AdminSettingsPage() {
                   className="w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-2 text-sm outline-none"
                   required
                 />
-                <p className="mt-1 text-xs text-slate-500">Every new bid must increase by this step size.</p>
+                <p className="mt-1 text-xs text-slate-400">Every new bid must increase by this step size.</p>
               </div>
 
               <div>
@@ -164,7 +164,7 @@ export function AdminSettingsPage() {
                   className="w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-2 text-sm outline-none"
                   required
                 />
-                <p className="mt-1 text-xs text-slate-500">Minimum delay between bids from the same manager.</p>
+                <p className="mt-1 text-xs text-slate-400">Minimum delay between bids from the same manager.</p>
               </div>
 
               <div>
@@ -186,7 +186,7 @@ export function AdminSettingsPage() {
                     ))
                   )}
                 </select>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-slate-400">
                   Used by player APIs and player detail page.
                   {editionCounts[activeEdition] != null
                     ? ` Current edition has ${editionCounts[activeEdition]} players in the database.`
@@ -201,17 +201,15 @@ export function AdminSettingsPage() {
               <Button
                 type="submit"
                 disabled={saving || loading}
-                className="bg-emerald-500 text-black hover:bg-emerald-400"
-              >
+>
                 {saving ? "Saving..." : "Save Settings"}
               </Button>
               <Button
                 type="button"
                 variant="outline"
-                className="border-white/20 bg-transparent text-white hover:bg-white/10"
                 onClick={() => void loadSettings()}
                 disabled={saving || loading}
-              >
+>
                 Refresh
               </Button>
             </div>

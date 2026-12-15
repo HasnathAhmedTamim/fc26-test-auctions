@@ -1,8 +1,10 @@
+import { Suspense, ViewTransition } from "react";
 import type { Metadata } from "next";
 import { Bebas_Neue, Sora } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { NavProgress } from "@/components/layout/nav-progress";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
 
 const sora = Sora({
@@ -17,7 +19,7 @@ const bebasNeue = Bebas_Neue({
 });
 
 export const metadata: Metadata = {
-  title: "FC26 Auction",
+  title: { default: "FC26 Auction", template: "%s | FC26 Auction" },
   description: "Build your squad, bid live, dominate the tournament.",
 };
 
@@ -37,9 +39,15 @@ export default function RootLayout({
           >
             Skip to main content
           </a>
+          <Suspense fallback={null}>
+            <NavProgress />
+          </Suspense>
           <Navbar />
           <main id="main-content" className="relative z-10" tabIndex={-1}>
-            {children}
+            {/* Search-param-only updates (tagged "filter-update") skip the page crossfade; route changes still animate. */}
+            <ViewTransition name="page" update={{ default: "auto", "filter-update": "none" }}>
+              <div>{children}</div>
+            </ViewTransition>
           </main>
           <Footer />
         </AuthSessionProvider>

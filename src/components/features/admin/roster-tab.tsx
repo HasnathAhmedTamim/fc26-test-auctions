@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { AdminTabSkeleton } from "@/components/features/admin/admin-tab-skeleton";
 import { useAdminPanelContext } from "./admin-panel-context";
-import { STATUS_STYLES } from "./constants";
 
 export function RosterTab() {
   const ctx = useAdminPanelContext();
@@ -22,10 +20,9 @@ export function RosterTab() {
               type="button"
               size="sm"
               variant="outline"
-              className="border-white/20 bg-transparent text-white hover:bg-white/10"
               onClick={() => ctx.fetchManagerRoster(ctx.selectedRoomId)}
               disabled={!ctx.selectedRoomId || ctx.rosterLoading}
-            >
+>
               Refresh
             </Button>
           </div>
@@ -83,7 +80,7 @@ export function RosterTab() {
                 ))}
               </select>
               {ctx.selectedPlayer ? (
-                <p className="mt-2 text-xs text-slate-500">
+                <p className="mt-2 text-xs text-slate-400">
                   {ctx.selectedPlayer.club} • default amount {ctx.selectedPlayer.price} coins
                 </p>
               ) : null}
@@ -115,7 +112,7 @@ export function RosterTab() {
 
           <div className="mt-6 border-t border-white/10 pt-6">
             <h3 className="text-sm font-semibold text-slate-300">Adjust Budget</h3>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-400">
               Positive = add coins back, negative = deduct. Applies to spent budget.
             </p>
             <div className="mt-3 space-y-3">
@@ -162,15 +159,15 @@ export function RosterTab() {
           {ctx.selectedRoomId && ctx.managers.length > 0 ? (
             <div className="mt-4 flex flex-wrap gap-3">
               <div className="rounded-xl border border-white/10 bg-black/30 px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Total Spent</p>
+                <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Total Spent</p>
                 <p className="mt-1 text-lg font-black text-white">{ctx.roomStats.totalSpent} <span className="text-xs font-normal text-slate-400">coins</span></p>
               </div>
               <div className="rounded-xl border border-white/10 bg-black/30 px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Players Sold</p>
+                <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Players Sold</p>
                 <p className="mt-1 text-lg font-black text-white">{ctx.roomStats.totalPlayers}</p>
               </div>
               <div className="rounded-xl border border-white/10 bg-black/30 px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Managers</p>
+                <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Managers</p>
                 <p className="mt-1 text-lg font-black text-white">{ctx.managers.length}</p>
               </div>
             </div>
@@ -195,18 +192,18 @@ export function RosterTab() {
                     </div>
                     <div className="grid gap-2 text-right sm:grid-cols-2 sm:text-left">
                       <div className="rounded-xl border border-white/10 bg-black/30 px-4 py-3">
-                        <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Spent</p>
+                        <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Spent</p>
                         <p className="mt-1 text-lg font-black text-white">{manager.budgetSpent}</p>
                       </div>
                       <div className="rounded-xl border border-white/10 bg-black/30 px-4 py-3">
-                        <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Players</p>
+                        <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Players</p>
                         <p className="mt-1 text-lg font-black text-white">{manager.playersBought.length}</p>
                       </div>
                     </div>
                   </div>
 
                   {manager.playersBought.length === 0 ? (
-                    <p className="mt-4 text-sm text-slate-500">No ctx.players assigned to this manager.</p>
+                    <p className="mt-4 text-sm text-slate-400">No ctx.players assigned to this manager.</p>
                   ) : (
                     <div className="mt-4 space-y-2">
                       {manager.playersBought.map((player) => {

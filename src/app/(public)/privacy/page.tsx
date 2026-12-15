@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import { Container } from "@/components/layout/container";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description: "How FC26 Auction handles your data.",
+};
 
 export default function PrivacyPage() {
   return (

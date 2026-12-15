@@ -34,23 +34,15 @@ function deriveFaceStats(player: AuctionPlayer) {
 }
 
 function deriveProfile(player: AuctionPlayer) {
-  // Keep the details panel complete even if optional profile fields are absent.
-  const preferredFoot = player.preferredFoot ?? (player.position.includes("L") ? "Left" : "Right");
-  const weakFoot = player.weakFoot ?? 4;
-  const skillMoves = player.skillMoves ?? 4;
-  const height = player.height ?? "178cm / 5'10\"";
-  const weight = player.weight ?? "74kg / 163lb";
-  const age = player.age ?? 27;
-  const altPositions = player.altPositions ?? [player.position];
-
+  // Only real data: missing optional fields stay undefined and are hidden in the UI.
   return {
-    preferredFoot,
-    weakFoot,
-    skillMoves,
-    height,
-    weight,
-    age,
-    altPositions,
+    preferredFoot: player.preferredFoot,
+    weakFoot: player.weakFoot,
+    skillMoves: player.skillMoves,
+    height: player.height?.trim() || undefined,
+    weight: player.weight?.trim() || undefined,
+    age: player.age,
+    altPositions: player.altPositions?.length ? player.altPositions : undefined,
   };
 }
 
@@ -153,7 +145,7 @@ function statRow(label: string, value: number) {
   // Reusable stat tile renderer for compact face-stat grids.
   return (
     <div className="rounded-2xl border border-white/10 bg-slate-900/80 p-3" key={label}>
-      <p className="text-[11px] uppercase tracking-[0.2em] text-slate-400">{label}</p>
+      <p className="text-xs uppercase tracking-[0.2em] text-slate-400">{label}</p>
       <p className="mt-1 text-2xl font-black text-white">{value}</p>
     </div>
   );
@@ -195,14 +187,14 @@ export function AuctionPlayerDetails({ player }: Props) {
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-2xl font-black leading-tight text-white">{player.name}</h2>
             <p className="mt-1 truncate text-sm text-slate-400">{player.club}</p>
-            <p className="truncate text-sm text-slate-500">{league} · {player.nation}</p>
+            <p className="truncate text-sm text-slate-400">{league} · {player.nation}</p>
             <div className="mt-4 flex items-center gap-3">
               <div className="rounded-2xl border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-center">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-400">OVR</p>
+                <p className="text-xs font-bold uppercase tracking-widest text-emerald-400">OVR</p>
                 <p className="text-3xl font-black text-emerald-200">{player.rating}</p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-2 text-center">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">POS</p>
+                <p className="text-xs font-bold uppercase tracking-widest text-slate-400">POS</p>
                 <p className="text-xl font-black text-white">{player.position}</p>
               </div>
             </div>
@@ -213,13 +205,13 @@ export function AuctionPlayerDetails({ player }: Props) {
       <section className="rounded-3xl border border-white/10 bg-white/3 p-5">
         <h3 className="text-sm font-bold uppercase tracking-[0.2em] text-slate-300">Profile</h3>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <p className="text-sm text-slate-300">Preferred Foot: <span className="font-semibold text-white">{profile.preferredFoot}</span></p>
-          <p className="text-sm text-slate-300">Weak Foot: <span className="font-semibold text-white">{profile.weakFoot}★</span></p>
-          <p className="text-sm text-slate-300">Skill Moves: <span className="font-semibold text-white">{profile.skillMoves}★</span></p>
-          <p className="text-sm text-slate-300">Height: <span className="font-semibold text-white">{profile.height}</span></p>
-          <p className="text-sm text-slate-300">Weight: <span className="font-semibold text-white">{profile.weight}</span></p>
-          <p className="text-sm text-slate-300">Alt Positions: <span className="font-semibold text-white">{profile.altPositions.join(", ")}</span></p>
-          <p className="text-sm text-slate-300">Age: <span className="font-semibold text-white">{profile.age}</span></p>
+          {profile.preferredFoot ? <p className="text-sm text-slate-300">Preferred Foot: <span className="font-semibold text-white">{profile.preferredFoot}</span></p> : null}
+          {profile.weakFoot ? <p className="text-sm text-slate-300">Weak Foot: <span className="font-semibold text-white">{profile.weakFoot}★</span></p> : null}
+          {profile.skillMoves ? <p className="text-sm text-slate-300">Skill Moves: <span className="font-semibold text-white">{profile.skillMoves}★</span></p> : null}
+          {profile.height ? <p className="text-sm text-slate-300">Height: <span className="font-semibold text-white">{profile.height}</span></p> : null}
+          {profile.weight ? <p className="text-sm text-slate-300">Weight: <span className="font-semibold text-white">{profile.weight}</span></p> : null}
+          {profile.altPositions ? <p className="text-sm text-slate-300">Alt Positions: <span className="font-semibold text-white">{profile.altPositions.join(", ")}</span></p> : null}
+          {profile.age ? <p className="text-sm text-slate-300">Age: <span className="font-semibold text-white">{profile.age}</span></p> : null}
         </div>
       </section>
 

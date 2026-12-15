@@ -8,6 +8,8 @@ type Props = {
   onBid: () => void;
   error: string;
   disabled?: boolean;
+  /** True while a bid is in flight; blocks double submits. */
+  pending?: boolean;
 };
 
 export function BidPanel({
@@ -18,31 +20,40 @@ export function BidPanel({
   onBid,
   error,
   disabled,
+  pending = false,
 }: Props) {
   const parsedMax = maxBid != null && maxBid > 0 ? maxBid : null;
+  const blocked = Boolean(disabled) || pending;
 
   function applyAmount(amount: number) {
     setBidAmount(String(Math.max(minNextBid, amount)));
   }
 
   return (
-    <div>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!blocked) onBid();
+      }}
+      noValidate
+    >
       <div className="flex flex-wrap gap-3">
         <input
           aria-label="Bid amount"
           type="number"
+          inputMode="numeric"
+          min={minNextBid}
+          step={5}
           value={bidAmount}
           onChange={(e) => setBidAmount(e.target.value)}
           placeholder={`Min: ${minNextBid}`}
           disabled={disabled}
-          className="w-full max-w-xs rounded-2xl border border-white/10 bg-slate-900 px-4 py-3 outline-none disabled:opacity-50"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "bid-error" : undefined}
+          className="w-full max-w-xs rounded-2xl border border-white/10 bg-slate-900 px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
         />
-        <Button
-          onClick={onBid}
-          disabled={disabled}
-          className="bg-emerald-500 text-black hover:bg-emerald-400 disabled:opacity-50"
-        >
-          Place Bid
+        <Button type="submit" disabled={blocked} aria-busy={pending}>
+          {pending ? "Placing…" : "Place Bid"}
         </Button>
       </div>
 
@@ -53,7 +64,6 @@ export function BidPanel({
           variant="outline"
           disabled={disabled}
           onClick={() => applyAmount(minNextBid)}
-          className="border-white/20 bg-transparent text-white hover:bg-white/10"
         >
           Min ({minNextBid})
         </Button>
@@ -63,9 +73,8 @@ export function BidPanel({
           variant="outline"
           disabled={disabled}
           onClick={() => applyAmount(minNextBid + 10)}
-          className="border-white/20 bg-transparent text-white hover:bg-white/10"
         >
-          +10
+          Min +10
         </Button>
         <Button
           type="button"
@@ -73,9 +82,8 @@ export function BidPanel({
           variant="outline"
           disabled={disabled}
           onClick={() => applyAmount(minNextBid + 50)}
-          className="border-white/20 bg-transparent text-white hover:bg-white/10"
         >
-          +50
+          Min +50
         </Button>
         {parsedMax != null ? (
           <Button
@@ -84,14 +92,16 @@ export function BidPanel({
             variant="outline"
             disabled={disabled || parsedMax < minNextBid}
             onClick={() => applyAmount(parsedMax)}
-            className="border-emerald-500/30 bg-transparent text-emerald-300 hover:bg-emerald-500/10"
+            className="border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
           >
             Max ({parsedMax})
           </Button>
         ) : null}
       </div>
 
-      {error ? <p className="mt-2 text-sm text-red-400">{error}</p> : null}
-    </div>
+      <p id="bid-error" role="alert" className="mt-2 min-h-5 text-sm text-red-400">
+        {error}
+      </p>
+    </form>
   );
 }

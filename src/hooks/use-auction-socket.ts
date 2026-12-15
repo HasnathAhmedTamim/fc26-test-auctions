@@ -52,11 +52,12 @@ export function useAuctionSocket(
 ) {
   const socketRef = useRef<Socket | null>(null);
   const handlersRef = useRef(handlers);
-  handlersRef.current = handlers;
+  useEffect(() => {
+    handlersRef.current = handlers;
+  });
   const [connectionStatus, setConnectionStatus] = useState<SocketConnectionStatus>("connecting");
 
   useEffect(() => {
-    setConnectionStatus("connecting");
     const socket = io(getSocketServerUrl(), {
       transports: ["websocket", "polling"],
       withCredentials: true,

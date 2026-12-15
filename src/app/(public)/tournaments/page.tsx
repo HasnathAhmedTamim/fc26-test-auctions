@@ -10,7 +10,7 @@ import { mapTournamentDocument } from "@/lib/tournaments/map-tournament";
 import Link from "next/link";
 
 export const metadata = {
-  title: "Tournaments | FC26 Auction",
+  title: "Tournaments",
   description: "Follow fixtures, standings, and tournament results.",
 };
 
@@ -57,30 +57,30 @@ export default async function TournamentsPage() {
           <div className="mt-4 flex flex-wrap gap-2">
             {viewerRole === "admin" ? (
               <>
-                <Link href="/admin">
-                  <Button size="sm" className="bg-amber-400 text-black hover:bg-amber-300">Open Admin Controls</Button>
-                </Link>
-                <Link href="/dashboard">
-                  <Button size="sm" variant="outline">Open Manager Dashboard</Button>
-                </Link>
+                <Button asChild size="sm" className="bg-amber-400 text-black hover:bg-amber-300">
+<Link href="/admin">Open Admin Controls</Link>
+</Button>
+                <Button asChild size="sm" variant="outline">
+<Link href="/dashboard">Open Manager Dashboard</Link>
+</Button>
               </>
             ) : viewerRole === "manager" ? (
               <>
-                <Link href="/dashboard">
-                  <Button size="sm" className="bg-emerald-500 text-black hover:bg-emerald-400">Go to Dashboard</Button>
-                </Link>
-                <Link href="/players">
-                  <Button size="sm" variant="outline">Explore Players</Button>
-                </Link>
+                <Button asChild size="sm">
+<Link href="/dashboard">Go to Dashboard</Link>
+</Button>
+                <Button asChild size="sm" variant="outline">
+<Link href="/players">Explore Players</Link>
+</Button>
               </>
             ) : (
               <>
-                <Link href="/login">
-                  <Button size="sm" className="bg-emerald-500 text-black hover:bg-emerald-400">Login</Button>
-                </Link>
-                <Link href="/register">
-                  <Button size="sm" variant="outline">Register</Button>
-                </Link>
+                <Button asChild size="sm">
+<Link href="/login">Login</Link>
+</Button>
+                <Button asChild size="sm" variant="outline">
+<Link href="/register">Register</Link>
+</Button>
               </>
             )}
           </div>
@@ -155,7 +155,7 @@ export default async function TournamentsPage() {
         {liveTournaments.length === 0 && (
           <div className="rounded-2xl border border-white/10 bg-white/5 p-6 text-center">
             <p className="text-sm text-slate-300">No tournaments published yet.</p>
-            <p className="mt-1 text-xs text-slate-500">Admin can create and publish tournaments from the admin panel.</p>
+            <p className="mt-1 text-xs text-slate-400">Admin can create and publish tournaments from the admin panel.</p>
           </div>
         )}
       </Container>

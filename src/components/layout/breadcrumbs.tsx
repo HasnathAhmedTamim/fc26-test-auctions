@@ -20,6 +20,9 @@ const SEGMENT_LABELS: Record<string, string> = {
   settings: "Settings",
 };
 
+// Segments with no index page of their own: rendered as plain text, never links.
+const NON_LINKABLE_SEGMENTS = new Set(["auction"]);
+
 export function Breadcrumbs() {
   const pathname = usePathname() ?? "/";
   const segments = pathname.split("/").filter(Boolean);
@@ -31,7 +34,9 @@ export function Breadcrumbs() {
     const label = SEGMENT_LABELS[segment] ?? segment;
     const isLast = index === segments.length - 1;
 
-    return { href, label, isLast };
+    const linkable = !isLast && !NON_LINKABLE_SEGMENTS.has(segment);
+
+    return { href, label, linkable, isLast };
   });
 
   return (
@@ -45,12 +50,12 @@ export function Breadcrumbs() {
         {crumbs.map((crumb) => (
           <li key={crumb.href} className="flex items-center gap-2">
             <span aria-hidden="true">/</span>
-            {crumb.isLast ? (
-              <span className="font-medium text-slate-200">{crumb.label}</span>
-            ) : (
+            {crumb.linkable ? (
               <Link href={crumb.href} className="hover:text-emerald-300">
                 {crumb.label}
               </Link>
+            ) : (
+              <span className={crumb.isLast ? "font-medium text-slate-200" : undefined}>{crumb.label}</span>
             )}
           </li>
         ))}

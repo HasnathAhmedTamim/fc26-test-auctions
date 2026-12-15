@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { AdminSettingsPage } from "@/components/admin/admin-settings-page";
 
 export const metadata: Metadata = {
-  title: "Admin Settings | FC26 Auction",
+  title: "Admin Settings",
   description: "Configure auction defaults and active player edition.",
 };
 

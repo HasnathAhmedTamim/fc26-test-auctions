@@ -7,7 +7,7 @@ import { LoginForm } from "@/components/auth/login-form";
 import { getSafePath, resolvePostAuthPath } from "@/lib/safe-path";
 
 export const metadata: Metadata = {
-  title: "Login | FC26 Auction",
+  title: "Login",
   description: "Sign in to access your manager dashboard and auction rooms.",
 };
 
@@ -38,7 +38,7 @@ export default async function LoginPage({
             Access your team dashboard and auction room.
           </p>
 
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-slate-400">
             Use your manager credentials. Admin accounts will be redirected to
             the control panel.
           </p>
