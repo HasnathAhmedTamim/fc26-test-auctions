@@ -63,9 +63,9 @@ export function AchievementsList() {
           type="button"
           size="sm"
           variant="outline"
-          className="mt-3 border-white/20 bg-transparent text-white hover:bg-white/10"
+          className="mt-3"
           onClick={() => void loadAchievements()}
-        >
+>
           Retry
         </Button>
       </div>
@@ -81,11 +81,11 @@ export function AchievementsList() {
           Tournament badges are awarded by admins after competitions finish. Check back after your
           league&apos;s next tournament.
         </p>
-        <Link href="/tournaments" className="mt-5 inline-block">
-          <Button size="sm" variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10">
+        <Button asChild size="sm" variant="outline">
+<Link href="/tournaments" className="mt-5 inline-block">
             View Tournaments
-          </Button>
-        </Link>
+          </Link>
+</Button>
       </div>
     );
   }
@@ -97,7 +97,7 @@ export function AchievementsList() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="font-bold text-white">{achievement.tournamentName}</h3>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-400">
                 Awarded {new Date(achievement.awardedAt).toLocaleDateString()}
               </p>
             </div>

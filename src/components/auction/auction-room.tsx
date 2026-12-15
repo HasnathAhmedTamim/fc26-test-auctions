@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { AuctionRoomState, BidEntry } from "@/types/auction";
+import { ConfirmButton } from "@/components/ui/confirm-button";
+import { AuctionRoomState } from "@/types/auction";
 import { useAuctionSocket, type SocketConnectionStatus } from "@/hooks/use-auction-socket";
 import { LiveFeed } from "./live-feed";
 import { BidPanel } from "./bid-panel";
@@ -64,6 +65,7 @@ const STATUS_STYLES: Record<string, string> = {
   sold: "bg-yellow-500 text-black",
   waiting: "bg-slate-700 text-white",
   paused: "bg-amber-500 text-black",
+  settling: "bg-sky-500 text-black animate-pulse",
   ended: "bg-slate-600 text-slate-300",
 };
 
@@ -85,6 +87,10 @@ export function AuctionRoom({ roomId, user }: Props) {
   const [bidAmount, setBidAmount] = useState("");
   const [error, setError] = useState("");
   const [notification, setNotification] = useState("");
+  const [isBidding, setIsBidding] = useState(false);
+  const notificationTimer = useRef<number | null>(null);
+  const errorTimer = useRef<number | null>(null);
+  const bidTimer = useRef<number | null>(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState("");
   const [playerPool, setPlayerPool] = useState<Player[]>([]);
   const [hasOptedOut, setHasOptedOut] = useState(false);
@@ -107,8 +113,24 @@ export function AuctionRoom({ roomId, user }: Props) {
   function showNotification(msg: string, duration = 5000) {
     // Ephemeral banner for action confirmations and room events.
     setNotification(msg);
-    setTimeout(() => setNotification(""), duration);
+    if (notificationTimer.current) window.clearTimeout(notificationTimer.current);
+    notificationTimer.current = window.setTimeout(() => setNotification(""), duration);
   }
+
+  function clearBidPending() {
+    if (bidTimer.current) window.clearTimeout(bidTimer.current);
+    bidTimer.current = null;
+    setIsBidding(false);
+  }
+
+  useEffect(
+    () => () => {
+      [notificationTimer, errorTimer, bidTimer].forEach((ref) => {
+        if (ref.current) window.clearTimeout(ref.current);
+      });
+    },
+    []
+  );
 
   function pushActivity(message: string, tone: ActivityItem["tone"] = "neutral") {
     setActivityLog((prev) => [
@@ -221,10 +243,12 @@ export function AuctionRoom({ roomId, user }: Props) {
       loadManagerRoomState();
     },
     onNewBid: (bid) => {
+      clearBidPending();
       setState((prev) => ({ ...prev, bidHistory: [...prev.bidHistory, bid] }));
       loadManagerRoomState();
     },
     onBidUpdated: (payload) => {
+      clearBidPending();
       setState((prev) => ({
         ...prev,
         currentBid: payload.currentBid,
@@ -335,8 +359,10 @@ export function AuctionRoom({ roomId, user }: Props) {
       }
     },
     onError: (payload) => {
+      clearBidPending();
       setError(payload.message ?? "Something went wrong");
-      setTimeout(() => setError(""), 4000);
+      if (errorTimer.current) window.clearTimeout(errorTimer.current);
+      errorTimer.current = window.setTimeout(() => setError(""), 4000);
     },
   });
 
@@ -347,6 +373,10 @@ export function AuctionRoom({ roomId, user }: Props) {
       setError(`Minimum next bid is ${minNextBid}`);
       return;
     }
+    if (isBidding) return;
+    setIsBidding(true);
+    // Safety net in case no ack/event arrives (e.g. dropped connection).
+    bidTimer.current = window.setTimeout(() => setIsBidding(false), 3000);
     socketActions.emitBid(amount);
   }
 
@@ -376,7 +406,7 @@ export function AuctionRoom({ roomId, user }: Props) {
       club: player.club,
       league: player.league ?? "Unknown League",
       nation: player.nation,      age: 27,
-      preferredFoot: player.position.includes("L") ? "Left" : "Right",
+      preferredFoot: player.preferredFoot,
       weakFoot: 4,
       skillMoves: 4,
       height: "178cm / 5'10\"",
@@ -411,6 +441,8 @@ export function AuctionRoom({ roomId, user }: Props) {
           ← Back to dashboard
         </Link>
         <span
+          role="status"
+          aria-live="polite"
           className={`rounded-full px-3 py-1 text-xs font-semibold ${SOCKET_STATUS_STYLES[socketActions.connectionStatus]}`}
         >
           {SOCKET_STATUS_LABELS[socketActions.connectionStatus]}
@@ -418,17 +450,25 @@ export function AuctionRoom({ roomId, user }: Props) {
       </div>
 
       {socketActions.connectionStatus === "error" || socketActions.connectionStatus === "disconnected" ? (
-        <div className="col-span-full rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-3 text-sm text-red-200">
+        <div role="alert" className="col-span-full rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-3 text-sm text-red-200">
           Real-time auction updates are unavailable. Try refreshing, then log out and log back in on this
           site. Sessions from localhost or another domain will not connect here.
         </div>
       ) : null}
 
-      {notification ? (
-        <div className="col-span-full rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-3 font-semibold text-emerald-300">
-          {notification}
-        </div>
-      ) : null}
+      {/* Always-mounted live region: announces bids/sold events and never shifts the layout. */}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="pointer-events-none fixed inset-x-0 top-20 z-40 flex justify-center px-4"
+      >
+        {notification ? (
+          <div className="pointer-events-auto w-fit max-w-full animate-in rounded-2xl border border-emerald-500/30 bg-slate-950/95 px-5 py-3 text-sm font-semibold text-emerald-300 shadow-xl backdrop-blur fade-in slide-in-from-top-2">
+            {notification}
+          </div>
+        ) : null}
+      </div>
 
       <div className="order-2 xl:order-none xl:col-span-5">
         <AuctionPlayerDetails player={state.currentPlayer} />
@@ -439,7 +479,7 @@ export function AuctionRoom({ roomId, user }: Props) {
           <div className="min-w-0 flex-1">
             <p className="text-sm text-slate-400">Room</p>
             <h1 className="truncate text-2xl font-black sm:text-3xl">{roomName || `Auction ${roomId}`}</h1>
-            <p className="mt-1 text-xs text-slate-500">ID: {roomId}</p>
+            <p className="mt-1 text-xs text-slate-400">ID: {roomId}</p>
           </div>
           <span
             className={`shrink-0 rounded-full px-4 py-2 text-sm font-bold ${STATUS_STYLES[state.status] ?? "bg-slate-700 text-white"}`}
@@ -460,20 +500,20 @@ export function AuctionRoom({ roomId, user }: Props) {
           </p>
         </div>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-3 sm:gap-4">
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
           <div className="rounded-2xl bg-slate-900 p-4">
             <p className="text-xs text-slate-400">Timer</p>
-            <p className={`mt-2 text-2xl font-black ${timerColor(state.timer, isLive)}`}>
+            <p className={`mt-2 text-xl font-black tabular-nums sm:text-2xl ${timerColor(state.timer, isLive)}`}>
               {state.timer}s
             </p>
           </div>
           <div className="rounded-2xl bg-slate-900 p-4">
             <p className="text-xs text-slate-400">Current Bid</p>
-            <p className="mt-2 text-2xl font-black">{state.currentBid} coins</p>
+            <p className="mt-2 text-xl font-black tabular-nums sm:text-2xl">{state.currentBid} coins</p>
           </div>
-          <div className="min-w-0 rounded-2xl bg-slate-900 p-4">
+          <div className="col-span-2 min-w-0 rounded-2xl bg-slate-900 p-4">
             <p className="text-xs text-slate-400">Leading</p>
-            <p className="mt-2 truncate text-xl font-black sm:text-2xl" title={state.highestBidderName ?? undefined}>
+            <p className="mt-2 wrap-break-word text-xl font-black sm:text-2xl" title={state.highestBidderName ?? undefined}>
               {state.highestBidderName ?? "-"}
             </p>
           </div>
@@ -538,7 +578,9 @@ export function AuctionRoom({ roomId, user }: Props) {
             maxBid={maxAllowedBid}
             onBid={submitBid}
             error={error}
-            disabled={              !isLive ||
+            pending={isBidding}
+            disabled={
+              !isLive ||
               !state.currentPlayer ||
               hasOptedOut ||
               (user.role === "manager" && (managerRoomState?.squadSlotsLeft ?? 0) <= 0)
@@ -561,14 +603,15 @@ export function AuctionRoom({ roomId, user }: Props) {
 
         {user.role !== "admin" && state.currentPlayer ? (
           <div className="mt-4">
-            <Button
-              onClick={optOutCurrentPlayer}
+            <ConfirmButton
+              onConfirm={optOutCurrentPlayer}
+              confirmLabel="Yes, I'm out"
               disabled={!isLive || hasOptedOut}
               variant="outline"
-              className="border-amber-500/30 bg-transparent text-amber-300 hover:bg-amber-500/10"
+              className="border-amber-500/30 text-amber-300 hover:bg-amber-500/10"
             >
               I am Out For This Player
-            </Button>
+            </ConfirmButton>
           </div>
         ) : null}
 
@@ -595,10 +638,9 @@ export function AuctionRoom({ roomId, user }: Props) {
               </Button>
               <Button
                 onClick={startAuction}
-                disabled={!state.currentPlayer || state.status === "live"}
+                disabled={!state.currentPlayer || state.status === "live" || state.status === "settling"}
                 variant="outline"
-                className="border-white/20 bg-transparent text-white hover:bg-white/10"
-              >
+>
                 {state.status === "paused" ? "Resume" : "Start"}
               </Button>
               <Button
@@ -609,22 +651,24 @@ export function AuctionRoom({ roomId, user }: Props) {
               >
                 Pause
               </Button>
-              <Button
-                onClick={soldNow}
+              <ConfirmButton
+                onConfirm={soldNow}
+                confirmLabel="Confirm sale"
                 disabled={!(["live", "paused"].includes(state.status)) || !state.highestBidderId}
                 variant="outline"
-                className="border-emerald-500/30 bg-transparent text-emerald-300 hover:bg-emerald-500/10"
+                className="border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
               >
                 Sold Now
-              </Button>
-              <Button
-                onClick={skipPlayer}
-                disabled={!state.currentPlayer}
+              </ConfirmButton>
+              <ConfirmButton
+                onConfirm={skipPlayer}
+                confirmLabel="Confirm skip"
+                disabled={!state.currentPlayer || state.status === "settling"}
                 variant="outline"
-                className="border-red-500/30 bg-transparent text-red-400 hover:bg-red-500/10"
+                className="border-red-500/30 text-red-400 hover:bg-red-500/10"
               >
                 Skip
-              </Button>
+              </ConfirmButton>
               </div>
             </div>
           </div>

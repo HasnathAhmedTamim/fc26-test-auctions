@@ -53,7 +53,7 @@ export function TournamentCard({
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-800">
           <div className="h-full rounded-full bg-emerald-400" style={{ width: `${fillPercent}%` }} />
         </div>
-        <p className="mt-2 text-xs text-slate-500">{slotsLeft} slots left before full capacity.</p>
+        <p className="mt-2 text-xs text-slate-400">{slotsLeft} slots left before full capacity.</p>
       </div>
 
       <div className="mt-6 grid grid-cols-3 gap-3 text-center">
@@ -103,7 +103,7 @@ export function TournamentCard({
           <div className="mt-3 space-y-2">
             {recentFixtures.map((fixture) => (
               <div key={fixture.id} className="rounded-xl border border-white/10 bg-white/5 p-2">
-                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
                   <span>{fixture.round}</span>
                   <span>{fixture.status}</span>
                 </div>
@@ -112,7 +112,7 @@ export function TournamentCard({
                   <span className="font-semibold">{fixture.homeScore ?? "-"} : {fixture.awayScore ?? "-"}</span>{" "}
                   <span className="block sm:inline">{fixture.awayTeam}</span>
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500">Kickoff: {fixture.kickoff}</p>
+                <p className="mt-1 text-xs text-slate-400">Kickoff: {fixture.kickoff}</p>
               </div>
             ))}
           </div>
@@ -125,40 +125,40 @@ export function TournamentCard({
       </div>
 
       <div className="mt-4">
-        <Link href={`/tournaments/${tournament.id}`}>
-          <Button size="sm" className="bg-emerald-500 text-black hover:bg-emerald-400">
+        <Button asChild size="sm">
+<Link href={`/tournaments/${tournament.id}`}>
             View Full Details
-          </Button>
-        </Link>
+          </Link>
+</Button>
       </div>
 
       <div className="mt-4">
         {viewerRole === "admin" ? (
           <div className="flex flex-wrap gap-2">
-            <Link href="/admin">
-              <Button size="sm" className="bg-amber-400 text-black hover:bg-amber-300">Manage Fixtures & Scores</Button>
-            </Link>
-            <Link href="/admin">
-              <Button size="sm" variant="outline">Publish Table Update</Button>
-            </Link>
+            <Button asChild size="sm" className="bg-amber-400 text-black hover:bg-amber-300">
+<Link href="/admin">Manage Fixtures & Scores</Link>
+</Button>
+            <Button asChild size="sm" variant="outline">
+<Link href="/admin">Publish Table Update</Link>
+</Button>
           </div>
         ) : viewerRole === "manager" ? (
           <div className="flex flex-wrap gap-2">
-            <Link href="/dashboard">
-              <Button size="sm" className="bg-emerald-500 text-black hover:bg-emerald-400">Open Team Dashboard</Button>
-            </Link>
-            <Link href="/players">
-              <Button size="sm" variant="outline">Check Squad Market</Button>
-            </Link>
+            <Button asChild size="sm">
+<Link href="/dashboard">Open Team Dashboard</Link>
+</Button>
+            <Button asChild size="sm" variant="outline">
+<Link href="/players">Check Squad Market</Link>
+</Button>
           </div>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <Link href="/login">
-              <Button size="sm" className="bg-emerald-500 text-black hover:bg-emerald-400">Login as Manager</Button>
-            </Link>
-            <Link href="/register">
-              <Button size="sm" variant="outline">Create Account</Button>
-            </Link>
+            <Button asChild size="sm">
+<Link href="/login">Login as Manager</Link>
+</Button>
+            <Button asChild size="sm" variant="outline">
+<Link href="/register">Create Account</Link>
+</Button>
           </div>
         )}
       </div>

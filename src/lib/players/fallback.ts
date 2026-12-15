@@ -82,7 +82,7 @@ export function mapRawJsonToPlayer(item: RawPlayerJson, idx: number): Player {
         String(item.cardPicture ?? "").trim()) ||
       "/player-placeholder.svg",
     age: Number(item.age ?? 27),
-    preferredFoot: item.foot === "Left" ? "Left" : "Right",
+    preferredFoot: item.foot === "Left" || item.foot === "Right" ? item.foot : undefined,
     height: String(item.height ?? ""),
     weight: String(item.weight ?? ""),
     playstyles: item.playStyle

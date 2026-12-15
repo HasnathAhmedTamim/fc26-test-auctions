@@ -90,11 +90,11 @@ export function AdminSetupGuide() {
             {!step.done ? (
               <div className="mt-3">
                 {step.href ? (
-                  <Link href={step.href}>
-                    <Button size="sm" variant="outline" className="border-cyan-500/30 text-cyan-200 hover:bg-cyan-500/10">
+                  <Button asChild size="sm" variant="outline" className="border-cyan-500/30 text-cyan-200 hover:bg-cyan-500/10">
+<Link href={step.href}>
                       {step.actionLabel}
-                    </Button>
-                  </Link>
+                    </Link>
+</Button>
                 ) : (
                   <Button
                     type="button"

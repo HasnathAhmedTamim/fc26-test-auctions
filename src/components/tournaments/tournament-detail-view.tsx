@@ -26,7 +26,7 @@ export function TournamentDetailView({
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Tournament</p>
+          <p className="text-xs uppercase tracking-[0.2em] text-slate-400">Tournament</p>
           <h1 className="mt-2 text-3xl font-black">{tournament.name}</h1>
           <p className="mt-2 text-slate-400">{tournament.participants} participants registered</p>
         </div>
@@ -69,7 +69,7 @@ export function TournamentDetailView({
               <tbody>
                 {standings.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-3 py-6 text-center text-slate-500">
+                    <td colSpan={8} className="px-3 py-6 text-center text-slate-400">
                       Standings will appear once admin publishes the table.
                     </td>
                   </tr>
@@ -110,7 +110,7 @@ export function TournamentDetailView({
           <h2 className="text-xl font-bold">Fixtures & Results</h2>
           <div className="mt-4 space-y-3">
             {fixtures.length === 0 ? (
-              <p className="rounded-xl border border-white/10 bg-black/20 p-4 text-sm text-slate-500">
+              <p className="rounded-xl border border-white/10 bg-black/20 p-4 text-sm text-slate-400">
                 No fixtures published yet.
               </p>
             ) : (
@@ -124,7 +124,7 @@ export function TournamentDetailView({
                     {fixture.homeTeam} {fixture.homeScore ?? "-"} : {fixture.awayScore ?? "-"}{" "}
                     {fixture.awayTeam}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500">Kickoff: {fixture.kickoff}</p>
+                  <p className="mt-1 text-xs text-slate-400">Kickoff: {fixture.kickoff}</p>
                 </div>
               ))
             )}
@@ -133,15 +133,15 @@ export function TournamentDetailView({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Link href="/tournaments">
-          <Button variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10">
+        <Button asChild variant="outline">
+<Link href="/tournaments">
             Back to tournaments
-          </Button>
-        </Link>
-        {viewerRole === "admin" ? (
-          <Link href="/admin">
-            <Button className="bg-amber-400 text-black hover:bg-amber-300">Manage in Admin</Button>
           </Link>
+</Button>
+        {viewerRole === "admin" ? (
+          <Button asChild className="bg-amber-400 text-black hover:bg-amber-300">
+<Link href="/admin">Manage in Admin</Link>
+</Button>
         ) : null}
       </div>
     </div>

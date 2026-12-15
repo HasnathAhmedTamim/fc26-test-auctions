@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { AdminTabSkeleton } from "@/components/features/admin/admin-tab-skeleton";
 import { useAdminPanelContext } from "./admin-panel-context";
-import { STATUS_STYLES } from "./constants";
 
 export function UsersTab() {
   const ctx = useAdminPanelContext();
@@ -21,10 +19,9 @@ export function UsersTab() {
             type="button"
             size="sm"
             variant="outline"
-            className="border-white/20 bg-transparent text-white hover:bg-white/10"
             onClick={() => ctx.fetchUsers()}
             disabled={ctx.usersLoading}
-          >
+>
             {ctx.usersLoading ? "Refreshing…" : "Refresh Users"}
           </Button>
         </div>
@@ -66,9 +63,9 @@ export function UsersTab() {
               <Button
                 type="button"
                 disabled={ctx.creatingUser || !ctx.newUserName || !ctx.newUserEmail || !ctx.newUserPassword}
-                className="w-full bg-emerald-500 text-black hover:bg-emerald-400"
+                className="w-full"
                 onClick={ctx.createUser}
-              >
+>
                 {ctx.creatingUser ? "Creating…" : "Create User"}
               </Button>
             </div>
@@ -128,7 +125,7 @@ export function UsersTab() {
                         />
                       </div>
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-slate-400">
                           User ID: {user.id}
                         </p>
                         <div className="flex gap-2">

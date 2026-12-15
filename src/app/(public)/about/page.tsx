@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Container } from "@/components/layout/container";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
+
+export const metadata: Metadata = {
+  title: "About",
+  description: "What FC26 Auction is and how live squad bidding works.",
+};
 
 export default function AboutPage() {
   return (

@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import { Container } from "@/components/layout/container";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
+
+export const metadata: Metadata = {
+  title: "Terms of Service",
+  description: "The terms for using FC26 Auction.",
+};
 
 export default function TermsPage() {
   return (

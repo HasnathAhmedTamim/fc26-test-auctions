@@ -1,9 +1,11 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Container } from "@/components/layout/container";
+import { canOptimizeImage, playerImageSrc } from "@/lib/players/image";
 import { buildCompareUrl } from "@/lib/players/compare-link";
 import { getDb } from "@/lib/mongodb";
 import { getActivePlayerEdition } from "@/lib/player-edition";
@@ -74,12 +76,12 @@ function mapJsonPlayer(item: RawPlayerJson, slug: string, idx: number) {
     defending: mapped.defending,
     physical: mapped.physical,
     image: mapped.image,
-    age: mapped.age ?? 27,
-    preferredFoot: mapped.preferredFoot ?? "Right",
+    age: mapped.age as number | undefined,
+    preferredFoot: mapped.preferredFoot as string | undefined,
     height: mapped.height ?? "",
     weight: mapped.weight ?? "",
-    weakFoot: 4,
-    skillMoves: 4,
+    weakFoot: undefined as number | undefined,
+    skillMoves: undefined as number | undefined,
     playStyle: item.playStyle ? String(item.playStyle) : "None",
     attributes: {
       acceleration: Number(item.pace ?? 50),
@@ -106,9 +108,11 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const label = decodeURIComponent(id).replace(/-/g, " ");
+  const label = decodeURIComponent(id)
+    .replace(/-/g, " ")
+    .replace(/\b\p{L}/gu, (c) => c.toUpperCase());
   return {
-    title: `${label} | Players | FC26 Auction`,
+    title: label,
     description: `View stats, attributes, and profile details for ${label}.`,
   };
 }
@@ -153,12 +157,13 @@ export default async function PlayerDetailsPage({
         defending: Number(doc.defending),
         physical: Number(doc.physical),
         image: String(doc.image ?? "").trim() || "/player-placeholder.svg",
-        age: Number(doc.age ?? 27),
-        preferredFoot: doc.preferredFoot === "Left" ? "Left" : "Right",
+        age: doc.age != null ? Number(doc.age) : undefined,
+        preferredFoot:
+          doc.preferredFoot === "Left" || doc.preferredFoot === "Right" ? (doc.preferredFoot as string) : undefined,
         height: String(doc.height ?? ""),
         weight: String(doc.weight ?? ""),
-        weakFoot: Number(doc.weakFoot ?? 4),
-        skillMoves: Number(doc.skillMoves ?? 4),
+        weakFoot: doc.weakFoot != null ? Number(doc.weakFoot) : undefined,
+        skillMoves: doc.skillMoves != null ? Number(doc.skillMoves) : undefined,
         playStyle:
           Array.isArray(doc.playstyles) && doc.playstyles.length > 0
             ? doc.playstyles.map((p: { name?: string }) => p.name).filter(Boolean).join(", ")
@@ -217,25 +222,41 @@ export default async function PlayerDetailsPage({
         <div className="grid gap-8 lg:grid-cols-[minmax(280px,380px)_1fr] xl:grid-cols-[minmax(300px,420px)_1fr]">
           <div className="space-y-5">
             <div className="overflow-hidden rounded-3xl border border-emerald-400/30 bg-linear-to-b from-slate-900 to-black">
-              <div className="relative flex h-72 items-end justify-center bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.25),transparent_55%)] p-4 sm:h-96 lg:h-130 lg:p-6">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={player.image?.trim() ? player.image : "/player-placeholder.svg"}
+              <div className="relative flex h-56 items-end justify-center bg-[radial-gradient(circle_at_top,rgba(16,185,129,0.25),transparent_55%)] p-4 sm:h-96 lg:h-130 lg:p-6">
+                <Image
+                  src={playerImageSrc(player.image)}
                   alt={player.name}
-                  className="h-full w-full object-contain"
+                  fill
+                  priority
+                  sizes="(min-width:1024px) 420px, 92vw"
+                  className="object-contain object-bottom p-4 lg:p-6"
+                  unoptimized={!canOptimizeImage(playerImageSrc(player.image))}
                 />
               </div>
             </div>
 
             <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
-              <h3 className="text-sm font-bold uppercase tracking-[0.2em] text-slate-300">Quick Profile</h3>
+              <h2 className="font-sans text-sm font-bold uppercase tracking-[0.2em] text-slate-300">Quick Profile</h2>
               <div className="mt-4 grid gap-3 text-sm text-slate-300 sm:grid-cols-2">
-                <p>Preferred Foot: <span className="font-semibold text-white">{clean(player.preferredFoot, "Right")}</span></p>
-                <p>Weak Foot: <span className="font-semibold text-white">{star(player.weakFoot)}</span></p>
-                <p>Skill Moves: <span className="font-semibold text-white">{star(player.skillMoves)}</span></p>
-                <p>Height: <span className="font-semibold text-white">{clean(player.height)}</span></p>
-                <p>Weight: <span className="font-semibold text-white">{clean(player.weight)}</span></p>
-                <p>Age: <span className="font-semibold text-white">{clean(player.age)}</span></p>
+                {/* Only show fields backed by real data; never invent placeholder values. */}
+                {player.preferredFoot ? (
+                  <p>Preferred Foot: <span className="font-semibold text-white">{player.preferredFoot}</span></p>
+                ) : null}
+                {player.weakFoot ? (
+                  <p>Weak Foot: <span className="font-semibold text-white">{star(player.weakFoot)}</span></p>
+                ) : null}
+                {player.skillMoves ? (
+                  <p>Skill Moves: <span className="font-semibold text-white">{star(player.skillMoves)}</span></p>
+                ) : null}
+                {player.height?.trim() ? (
+                  <p>Height: <span className="font-semibold text-white">{player.height}</span></p>
+                ) : null}
+                {player.weight?.trim() ? (
+                  <p>Weight: <span className="font-semibold text-white">{player.weight}</span></p>
+                ) : null}
+                {player.age ? (
+                  <p>Age: <span className="font-semibold text-white">{player.age}</span></p>
+                ) : null}
               </div>
             </div>
           </div>

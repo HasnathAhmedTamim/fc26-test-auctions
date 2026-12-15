@@ -1,4 +1,4 @@
-import { Tournament, TournamentFixture, TournamentStanding } from "@/types/tournament";
+import { TournamentFixture, TournamentStanding } from "@/types/tournament";
 
 export type AuctionRoom = {
   roomId: string;

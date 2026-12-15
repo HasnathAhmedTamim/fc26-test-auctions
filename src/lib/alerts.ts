@@ -1,11 +1,16 @@
-import Swal from "sweetalert2";
-
-const accentColor = "#2dd4bf";
+// SweetAlert2 is loaded on demand so it never ships in the initial bundle.
+const accentColor = "#10b981";
 const bgColor = "#08142b";
 const textColor = "#f8fafc";
 
-export function showSuccessAlert(title: string, text?: string) {
+async function loadSwal() {
+  const mod = await import("sweetalert2");
+  return mod.default;
+}
+
+export async function showSuccessAlert(title: string, text?: string) {
   // Short auto-closing success toast for completed user actions.
+  const Swal = await loadSwal();
   return Swal.fire({
     icon: "success",
     title,
@@ -18,8 +23,9 @@ export function showSuccessAlert(title: string, text?: string) {
   });
 }
 
-export function showErrorAlert(title: string, text?: string) {
+export async function showErrorAlert(title: string, text?: string) {
   // Persistent error alert that requires explicit user acknowledgment.
+  const Swal = await loadSwal();
   return Swal.fire({
     icon: "error",
     title,
@@ -30,8 +36,9 @@ export function showErrorAlert(title: string, text?: string) {
   });
 }
 
-export function showInfoAlert(title: string, text?: string) {
+export async function showInfoAlert(title: string, text?: string) {
   // Neutral informational prompt used for non-blocking guidance.
+  const Swal = await loadSwal();
   return Swal.fire({
     icon: "info",
     title,
@@ -44,6 +51,7 @@ export function showInfoAlert(title: string, text?: string) {
 
 export async function showConfirmAlert(title: string, text: string) {
   // Confirmation modal used before potentially destructive actions.
+  const Swal = await loadSwal();
   const result = await Swal.fire({
     icon: "question",
     title,

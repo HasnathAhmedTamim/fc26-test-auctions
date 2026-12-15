@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Tournament } from "@/types/tournament";
 import { AdminTabSkeleton } from "@/components/features/admin/admin-tab-skeleton";
 import { useAdminPanelContext } from "./admin-panel-context";
-import { STATUS_STYLES } from "./constants";
 
 export function TournamentsTab() {
   const ctx = useAdminPanelContext();
@@ -52,7 +50,7 @@ export function TournamentsTab() {
                   readOnly
                   className="w-full rounded-xl border border-white/10 bg-slate-900 px-4 py-2 text-sm outline-none"
                 />
-                <p className="mt-1 text-xs text-slate-500">Auto-calculated from the points table teams.</p>
+                <p className="mt-1 text-xs text-slate-400">Auto-calculated from the points table teams.</p>
               </div>
             </div>
 
@@ -139,16 +137,15 @@ export function TournamentsTab() {
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="border-white/20 bg-transparent text-white hover:bg-white/10"
                     onClick={ctx.addStandingRow}
-                  >
+>
                     Add Team Row
                   </Button>
                 </div>
               </div>
 
               {ctx.tournamentStandings.length === 0 ? (
-                <p className="mt-3 text-xs text-slate-500">No teams yet. Add team names and build table.</p>
+                <p className="mt-3 text-xs text-slate-400">No teams yet. Add team names and build table.</p>
               ) : (
                 <div className="mt-3 overflow-x-auto">
                   <table className="min-w-[900px] w-full text-xs">
@@ -214,9 +211,8 @@ export function TournamentsTab() {
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="border-white/20 bg-transparent text-white hover:bg-white/10"
                     onClick={ctx.addFixtureRow}
-                  >
+>
                     Add Fixture
                   </Button>
                   <Button
@@ -232,7 +228,7 @@ export function TournamentsTab() {
               </div>
 
               {ctx.tournamentFixtures.length === 0 ? (
-                <p className="mt-3 text-xs text-slate-500">No fixtures yet. Generate or add fixtures manually.</p>
+                <p className="mt-3 text-xs text-slate-400">No fixtures yet. Generate or add fixtures manually.</p>
               ) : (
                 <div className="mt-3 overflow-x-auto">
                   <table className="min-w-[1180px] w-full text-xs">
@@ -346,9 +342,9 @@ export function TournamentsTab() {
               <Button
                 type="button"
                 variant="outline"
-                className="w-full border-white/20 bg-transparent text-white hover:bg-white/10"
+                className="w-full"
                 onClick={ctx.resetTournamentForm}
-              >
+>
                 Reset Form
               </Button>
             </div>
@@ -367,10 +363,9 @@ export function TournamentsTab() {
               type="button"
               size="sm"
               variant="outline"
-              className="border-white/20 bg-transparent text-white hover:bg-white/10"
               onClick={() => ctx.fetchTournaments()}
               disabled={ctx.tournamentsLoading}
-            >
+>
               {ctx.tournamentsLoading ? "Refreshing..." : "Refresh"}
             </Button>
           </div>
@@ -389,7 +384,7 @@ export function TournamentsTab() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="font-semibold text-white">{tournament.name}</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-400">
                         {tournament.status} • Participants: {tournament.participants} • Budget: {tournament.budget}
                       </p>
                     </div>

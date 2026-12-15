@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
 import { Container } from "@/components/layout/container";
@@ -58,6 +57,6 @@ export async function generateMetadata({
   const { id } = await params;
   const tournament = await getTournamentById(id);
   return {
-    title: tournament ? `${tournament.name} | FC26 Auction` : "Tournament | FC26 Auction",
+    title: tournament ? `${tournament.name}` : "Tournament | FC26 Auction",
   };
 }

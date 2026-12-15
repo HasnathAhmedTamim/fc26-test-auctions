@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 type Props = {
   position: string;
@@ -10,6 +10,7 @@ type Props = {
   maxPrice: string;
   setMaxPrice: (v: string) => void;
   positions?: string[];
+  onClear?: () => void;
 };
 
 const DEFAULT_POSITIONS = [
@@ -39,7 +40,9 @@ export function PlayerFilterSidebar({
   maxPrice,
   setMaxPrice,
   positions,
+  onClear,
 }: Props) {
+  const baseId = useId();
   const [mobileOpen, setMobileOpen] = useState(false);
   const hasFilters = position !== "All" || minRating !== "" || maxPrice !== "";
   const options = positions && positions.length > 0 ? positions : DEFAULT_POSITIONS;
@@ -52,8 +55,9 @@ export function PlayerFilterSidebar({
           <button
             key={p}
             type="button"
-            onClick={() => setPosition(p)}
-            className={`rounded-full border px-3 py-1 text-xs ${
+            onClick={() => setPosition(position === p ? "All" : p)}
+            aria-pressed={position === p}
+            className={`rounded-full border px-3 py-1.5 text-xs ${
               position === p
                 ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-300"
                 : "border-white/10 text-slate-300 hover:border-emerald-400/40"
@@ -66,9 +70,9 @@ export function PlayerFilterSidebar({
 
       <div className="mt-5 space-y-5">
         <div>
-          <label className="mb-2 block text-sm text-slate-300">Position</label>
+          <label htmlFor={`${baseId}-pos`} className="mb-2 block text-sm text-slate-300">Position</label>
           <select
-            aria-label="Filter by position"
+            id={`${baseId}-pos`}
             value={position}
             onChange={(e) => setPosition(e.target.value)}
             className="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-sm outline-none"
@@ -80,9 +84,11 @@ export function PlayerFilterSidebar({
         </div>
 
         <div>
-          <label className="mb-2 block text-sm text-slate-300">Minimum Rating</label>
+          <label htmlFor={`${baseId}-min`} className="mb-2 block text-sm text-slate-300">Minimum Rating</label>
           <input
+            id={`${baseId}-min`}
             type="number"
+            inputMode="numeric"
             value={minRating}
             onChange={(e) => setMinRating(e.target.value)}
             placeholder="e.g. 85"
@@ -91,9 +97,11 @@ export function PlayerFilterSidebar({
         </div>
 
         <div>
-          <label className="mb-2 block text-sm text-slate-300">Max Price (coins)</label>
+          <label htmlFor={`${baseId}-max`} className="mb-2 block text-sm text-slate-300">Max Price (coins)</label>
           <input
+            id={`${baseId}-max`}
             type="number"
+            inputMode="numeric"
             value={maxPrice}
             onChange={(e) => setMaxPrice(e.target.value)}
             placeholder="e.g. 300"
@@ -109,6 +117,7 @@ export function PlayerFilterSidebar({
       <button
         type="button"
         onClick={() => setMobileOpen((open) => !open)}
+        aria-expanded={mobileOpen}
         className="mb-4 flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-white lg:hidden"
       >
         <span>
@@ -119,11 +128,15 @@ export function PlayerFilterSidebar({
 
       <aside className={`rounded-3xl border border-white/10 bg-white/5 p-5 lg:sticky lg:top-24 lg:block lg:h-fit ${mobileOpen ? "block" : "hidden"}`}>
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold">Filters</h2>
+          <h2 className="font-sans text-lg font-bold">Filters</h2>
           {hasFilters ? (
             <button
               type="button"
               onClick={() => {
+                if (onClear) {
+                  onClear();
+                  return;
+                }
                 setPosition("All");
                 setMinRating("");
                 setMaxPrice("");

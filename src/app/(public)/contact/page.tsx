@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import { Container } from "@/components/layout/container";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { WhatsAppContactForm } from "@/components/contact/whatsapp-contact-form";
 import { buildWhatsAppUrl, hasWhatsApp, siteConfig } from "@/lib/site-config";
+
+export const metadata: Metadata = {
+  title: "Contact",
+  description: "Get in touch with the FC26 Auction team.",
+};
 
 export default function ContactPage() {
   const quickMessage = buildWhatsAppUrl("Hi, I need help with FC26 Auction.");

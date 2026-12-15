@@ -2,11 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { signIn } from "next-auth/react";
+import { getSession, signIn } from "next-auth/react";
 import { getSafePath, resolvePostAuthPath } from "@/lib/safe-path";
 import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { showErrorAlert } from "@/lib/alerts";
 
 type LoginFormProps = {
   callbackUrl?: string;
@@ -34,12 +33,27 @@ export function LoginForm({ callbackUrl }: LoginFormProps) {
       });
 
       if (result?.error) {
-        setError("Invalid email or password");
-        await showErrorAlert("Login failed", "Invalid email or password.");
+        setError(
+          (result as { code?: string }).code === "rate_limited"
+            ? "Too many attempts. Please wait a few minutes and try again."
+            : "Invalid email or password"
+        );
         return;
       }
 
-      router.replace(safeCallbackUrl);
+      let target = safeCallbackUrl;
+      if (!getSafePath(callbackUrl)) {
+        // No explicit callback: send admins to the control panel.
+        try {
+          const session = await getSession();
+          const role = (session?.user as { role?: "admin" | "manager" } | undefined)?.role;
+          target = resolvePostAuthPath(undefined, role);
+        } catch {
+          // keep the default path
+        }
+      }
+
+      router.replace(target);
       router.refresh();
     });
   }
@@ -74,23 +88,27 @@ export function LoginForm({ callbackUrl }: LoginFormProps) {
             type="button"
             aria-label={showPassword ? "Hide password" : "Show password"}
             onClick={() => setShowPassword((prev) => !prev)}
-            className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-slate-400 transition hover:text-slate-200 focus-visible:text-slate-200 focus-visible:outline-none"
+            className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-slate-400 transition hover:text-slate-200 focus-visible:text-slate-200"
           >
             {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
         </div>
       </label>
 
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-slate-400">
         Forgot your password? Contact your tournament admin to reset it.
       </p>
 
-      {error ? <p className="text-sm text-red-400">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-red-400">
+          {error}
+        </p>
+      ) : null}
 
       <Button
         disabled={isPending}
-        className="w-full bg-emerald-500 text-black hover:bg-emerald-400"
-      >
+        className="w-full"
+>
         {isPending ? "Logging in..." : "Login"}
       </Button>
     </form>

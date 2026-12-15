@@ -3,8 +3,10 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getDb } from "@/lib/mongodb";
 import { toObjectId } from "@/lib/db/object-id";
+import { listAccessibleRoomIds } from "@/lib/auction/room-access.mjs";
 import { Button } from "@/components/ui/button";
 import { DashboardCharts } from "@/components/dashboard/dashboard-charts";
+import { ACTIVE_ROOM_STATUSES } from "@/lib/auction/constants";
 import { playerProfilePath } from "@/lib/players/profile-path";
 
 export default async function DashboardPage({
@@ -19,30 +21,8 @@ export default async function DashboardPage({
   const db = await getDb();
   const roomsCollection = db.collection("auctionRooms");
   const statsCollection = db.collection("managerStats");
-  const roomAccessCollection = db.collection("roomAccess");
-
-  let allowedRoomIds: string[] | null = null;
-
-  if (session.user.role !== "admin") {
-    const userObjectId = toObjectId(session.user.id);
-    const accessQuery = userObjectId
-      ? {
-          canJoin: true,
-          $or: [{ userId: session.user.id }, { userId: userObjectId }],
-        }
-      : {
-          canJoin: true,
-          userId: session.user.id,
-        };
-
-    const roomAccessRows = await roomAccessCollection
-      .find(accessQuery, { projection: { roomId: 1 } })
-      .toArray();
-
-    allowedRoomIds = [
-      ...new Set(roomAccessRows.map((row) => String(row.roomId ?? "")).filter(Boolean)),
-    ];
-  }
+  const allowedRoomIds: string[] | null =
+    session.user.role === "admin" ? null : await listAccessibleRoomIds(db, session.user.id);
 
   const roomScopeQuery = allowedRoomIds
     ? (allowedRoomIds.length ? { roomId: { $in: allowedRoomIds } } : { roomId: { $in: [] } })
@@ -65,7 +45,7 @@ export default async function DashboardPage({
     .toArray();
 
   const activeRoom = await roomsCollection.findOne(
-    withRoomScope({ status: { $in: ["live", "waiting", "sold", "paused"] } }),
+    withRoomScope({ status: { $in: ACTIVE_ROOM_STATUSES } }),
     { sort: { createdAt: -1 } }
   );
 
@@ -207,22 +187,22 @@ export default async function DashboardPage({
                 {String(priorityRoom.roomId ?? "")}
               </p>
             </div>
-            <Link href={`/auction/${String(priorityRoom.roomId ?? "")}`} className="w-full sm:w-auto">
-              <Button size="lg" className="w-full bg-emerald-500 text-black hover:bg-emerald-400 sm:w-auto">
+            <Button asChild size="lg" className="w-full sm:w-auto">
+<Link href={`/auction/${String(priorityRoom.roomId ?? "")}`} className="w-full sm:w-auto">
                 {String(priorityRoom.status ?? "") === "live" ? "Join Live Auction" : "Enter Auction Room"}
-              </Button>
-            </Link>
+              </Link>
+</Button>
           </div>
         </div>
       ) : null}
 
       {isAdmin ? (
         <div className="mt-4 flex flex-wrap gap-2">
-          <Link href="/admin">
-            <Button size="sm" variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10">
+          <Button asChild size="sm" variant="outline">
+<Link href="/admin">
               Open Admin Panel
-            </Button>
-          </Link>
+            </Link>
+</Button>
         </div>
       ) : null}
 
@@ -261,7 +241,7 @@ export default async function DashboardPage({
         <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
           <p className="text-sm text-slate-400">Budget Left</p>
           <p className="mt-2 text-3xl font-black">{budgetLeft} coins</p>
-          <p className="mt-1 text-xs text-slate-500">{budgetSpent} spent of {budgetLimit}</p>
+          <p className="mt-1 text-xs text-slate-400">{budgetSpent} spent of {budgetLimit}</p>
         </div>
         <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
           <p className="text-sm text-slate-400">{playersCardLabel}</p>
@@ -270,7 +250,7 @@ export default async function DashboardPage({
         <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
           <p className="text-sm text-slate-400">Room Access</p>
           <p className="mt-2 text-3xl font-black">{isManager ? accessCount : allRooms.length}</p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-400">
             {isManager
               ? dashboardRoom
                 ? `Current accessible room: ${String(dashboardRoom.name ?? dashboardRoom.roomId)} (${String(dashboardRoom.status ?? "waiting").toUpperCase()})`
@@ -337,7 +317,7 @@ export default async function DashboardPage({
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <p className="font-semibold text-white">{String(room.name ?? "Room")}</p>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-slate-400">
                           ID: {String(room.roomId ?? "")} • Status: {String(room.status ?? "waiting").toUpperCase()}
                         </p>
                       </div>
@@ -348,17 +328,17 @@ export default async function DashboardPage({
                           {hasAccess ? "Access granted" : "No access"}
                         </span>
                         {hasAccess ? (
-                          <Link href={`/auction/${String(room.roomId ?? "")}`}>
-                            <Button size="sm" className="bg-emerald-500 text-black hover:bg-emerald-400">
+                          <Button asChild size="sm">
+<Link href={`/auction/${String(room.roomId ?? "")}`}>
                               Join
-                            </Button>
-                          </Link>
+                            </Link>
+</Button>
                         ) : (
                           <div className="text-right">
                             <Button size="sm" variant="outline" className="border-red-500/30 bg-transparent text-red-300" disabled>
                               You can&apos;t join
                             </Button>
-                            <p className="mt-1 text-[11px] text-slate-500">No access yet. Ask admin.</p>
+                            <p className="mt-1 text-xs text-slate-400">No access yet. Ask admin.</p>
                           </div>
                         )}
                       </div>
@@ -383,13 +363,13 @@ export default async function DashboardPage({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-semibold text-white">{roomStats.roomName}</p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-400">
                       ID: {roomStats.roomId} • Status: {roomStats.status}
                     </p>
                   </div>
                   <div className="text-right">
                     <p className="text-xs text-slate-400">Players: {roomStats.playersBought.length}</p>
-                    <p className="text-xs text-slate-500">Spent: {roomStats.budgetSpent} coins</p>
+                    <p className="text-xs text-slate-400">Spent: {roomStats.budgetSpent} coins</p>
                   </div>
                 </div>
 

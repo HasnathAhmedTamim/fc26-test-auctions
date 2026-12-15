@@ -38,8 +38,18 @@ export function RegisterForm({ callbackUrl }: RegisterFormProps) {
       return;
     }
 
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters");
+    if (name.trim().length > 60) {
+      setError("Name must be at most 60 characters");
+      return;
+    }
+
+    if (email.trim().length > 254) {
+      setError("Email must be at most 254 characters");
+      return;
+    }
+
+    if (password.length < 8 || password.length > 72) {
+      setError("Password must be 8 to 72 characters");
       return;
     }
 
@@ -107,6 +117,7 @@ export function RegisterForm({ callbackUrl }: RegisterFormProps) {
           disabled={isProcessing}
           required
           minLength={3}
+          maxLength={60}
           autoComplete="name"
           placeholder="Your team manager name"
           value={name}
@@ -134,9 +145,10 @@ export function RegisterForm({ callbackUrl }: RegisterFormProps) {
             type={showPassword ? "text" : "password"}
             disabled={isProcessing}
             required
-            minLength={6}
+            minLength={8}
+            maxLength={72}
             autoComplete="new-password"
-            placeholder="At least 6 characters"
+            placeholder="8 to 72 characters"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full rounded-2xl border border-white/10 bg-slate-900 px-4 py-3 pr-12 outline-none focus:border-emerald-400/60 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -157,8 +169,8 @@ export function RegisterForm({ callbackUrl }: RegisterFormProps) {
 
       <Button
         disabled={isProcessing}
-        className="w-full bg-emerald-500 text-black hover:bg-emerald-400"
-      >
+        className="w-full"
+>
         {isProcessing ? "Creating account..." : "Create Account"}
       </Button>
     </form>

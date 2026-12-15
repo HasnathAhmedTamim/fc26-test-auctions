@@ -169,16 +169,16 @@ export function LineupBuilder() {
 
   const playersById = useMemo(() => new Map(availablePlayers.map((p) => [p.playerId, p])), [availablePlayers]);
 
-  function onDragStart(event: DragEvent<HTMLDivElement>, playerId: string, fromSlot?: string) {
+  function onDragStart(event: DragEvent<HTMLElement>, playerId: string, fromSlot?: string) {
     event.dataTransfer.setData("playerId", playerId);
     event.dataTransfer.setData("fromSlot", fromSlot ?? "");
   }
 
-  function allowDrop(event: DragEvent<HTMLDivElement>) {
+  function allowDrop(event: DragEvent<HTMLElement>) {
     event.preventDefault();
   }
 
-  function dropToSlot(event: DragEvent<HTMLDivElement>, slotId: string) {
+  function dropToSlot(event: DragEvent<HTMLElement>, slotId: string) {
     event.preventDefault();
     const playerId = event.dataTransfer.getData("playerId");
     const fromSlot = event.dataTransfer.getData("fromSlot");
@@ -222,7 +222,7 @@ export function LineupBuilder() {
     });
   }
 
-  function dropToBench(event: DragEvent<HTMLDivElement>) {
+  function dropToBench(event: DragEvent<HTMLElement>) {
     event.preventDefault();
     const fromSlot = event.dataTransfer.getData("fromSlot");
     if (!fromSlot) return;
@@ -356,23 +356,30 @@ export function LineupBuilder() {
             className="rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-sm"
             placeholder="Custom formation e.g. 4-2-3-1"
           />
-          <Button type="button" onClick={applyFormation} variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10">
+          <Button type="button" onClick={applyFormation} variant="outline">
             Apply
           </Button>
           <Button
             type="button"
             onClick={saveLineup}
             disabled={saving}
-            className="bg-emerald-500 text-black hover:bg-emerald-400"
-          >
+>
             {saving ? "Saving..." : "Save"}
           </Button>
         </div>
       </div>
 
-      {error ? <p className="text-sm text-red-400">{error}</p> : null}
-      {message ? <p className="text-sm text-emerald-400">{message}</p> : null}
-      <p className="text-xs text-slate-500 md:hidden">
+      {error ? (
+        <p role="alert" className="text-sm text-red-400">
+          {error}
+        </p>
+      ) : null}
+      {message ? (
+        <p role="status" aria-live="polite" className="text-sm text-emerald-400">
+          {message}
+        </p>
+      ) : null}
+      <p className="text-xs text-slate-400 md:hidden">
         Tap a bench player, then tap an empty pitch slot to assign. Tap a filled slot to remove.
       </p>
 
@@ -394,27 +401,39 @@ export function LineupBuilder() {
                   const player = playerId ? playersById.get(playerId) : null;
 
                   return (
+                    // Firefox does not start drags from <button>, so drag lives on a wrapper.
                     <div
                       key={slot.slotId}
+                      draggable={Boolean(player)}
+                      onDragStart={
+                        player ? (event) => onDragStart(event, player.playerId, slot.slotId) : undefined
+                      }
                       onDragOver={allowDrop}
                       onDrop={(event) => dropToSlot(event, slot.slotId)}
+                    >
+                    <button
+                      type="button"
                       onClick={() => handleSlotTap(slot.slotId)}
-                      className="min-h-16 cursor-pointer"
+                      aria-label={
+                        player
+                          ? `${slot.label}: ${player.playerName}. Press to remove from the pitch`
+                          : selectedBenchPlayerId
+                            ? `${slot.label}: empty. Press to place the selected bench player here`
+                            : `${slot.label}: empty`
+                      }
+                      className="min-h-16 cursor-pointer rounded-full"
                     >
                       {player ? (
-                        <div
-                          draggable
-                          onDragStart={(event) => onDragStart(event, player.playerId, slot.slotId)}
-                          className="w-12 cursor-move rounded-full border-2 border-emerald-300/90 bg-slate-950/75 p-1.5 text-center shadow-[0_0_0_3px_rgba(45,212,191,0.2)] sm:w-16 sm:p-2 md:w-20 lg:w-24"
-                        >
-                          <p className="truncate text-[9px] font-semibold text-white sm:text-[10px]">{slot.label}</p>
-                          <p className="truncate text-[10px] font-bold text-emerald-200 sm:text-[11px]">{player.playerName}</p>
-                        </div>
+                        <span className="block w-12 cursor-move rounded-full border-2 border-emerald-300/90 bg-slate-950/75 p-1.5 text-center shadow-[0_0_0_3px_rgba(16,185,129,0.2)] sm:w-16 sm:p-2 md:w-20 lg:w-24">
+                          <span className="block truncate text-xs font-semibold text-white">{slot.label}</span>
+                          <span className="block truncate text-xs font-bold text-emerald-200">{player.playerName}</span>
+                        </span>
                       ) : (
-                        <div className="w-11 rounded-full border-2 border-dashed border-emerald-300/70 bg-black/35 px-1.5 py-1.5 text-center text-[9px] font-semibold text-emerald-200 sm:w-14 sm:px-2 sm:py-2 sm:text-[10px] md:w-16 md:py-3">
+                        <span className="block w-11 rounded-full border-2 border-dashed border-emerald-300/70 bg-black/35 px-1.5 py-1.5 text-center text-xs font-semibold text-emerald-200 sm:w-14 sm:px-2 sm:py-2 md:w-16 md:py-3">
                           {slot.label}
-                        </div>
+                        </span>
                       )}
+                    </button>
                     </div>
                   );
                 })}
@@ -431,14 +450,14 @@ export function LineupBuilder() {
           className="rounded-2xl border border-white/10 bg-white/5 p-4"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-base font-black">Bench Squad</h3>
+            <h3 className="text-base font-bold">Bench Squad</h3>
             <span className="rounded-full border border-white/10 bg-black/30 px-2 py-1 text-xs text-slate-300">
               {benchPlayers.length} players
             </span>
           </div>
           <p className="mt-1 text-xs text-slate-400">Drag to pitch, or drop starters here.</p>
           {benchPlayers.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-500">No bench players available.</p>
+            <p className="mt-3 text-sm text-slate-400">No bench players available.</p>
           ) : (
             <div className="mt-3 grid max-h-130 gap-2 overflow-auto pr-1">
               {benchPlayers.map((player) => (
@@ -446,12 +465,19 @@ export function LineupBuilder() {
                   key={player.playerId}
                   draggable
                   onDragStart={(event) => onDragStart(event, player.playerId)}
+                >
+                <button
+                  type="button"
+                  aria-pressed={selectedBenchPlayerId === player.playerId}
+                  aria-label={`${player.playerName}, ${player.amount} coins. ${
+                    selectedBenchPlayerId === player.playerId ? "Selected" : "Press to select, then choose a pitch slot"
+                  }`}
                   onClick={() =>
                     setSelectedBenchPlayerId((prev) =>
                       prev === player.playerId ? null : player.playerId
                     )
                   }
-                  className={`cursor-pointer rounded-xl border px-3 py-2 md:cursor-move ${
+                  className={`w-full cursor-pointer rounded-xl border px-3 py-2 text-left md:cursor-move ${
                     selectedBenchPlayerId === player.playerId
                       ? "border-emerald-400/60 bg-emerald-500/15"
                       : "border-white/10 bg-slate-900"
@@ -459,6 +485,7 @@ export function LineupBuilder() {
                 >
                   <p className="text-sm font-semibold text-white">{player.playerName}</p>
                   <p className="text-xs text-slate-400">{player.amount} coins</p>
+                </button>
                 </div>
               ))}
             </div>

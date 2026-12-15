@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { AuctionRoom } from "@/components/auction/auction-room";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { getDb } from "@/lib/mongodb";
-import { toObjectId } from "@/lib/db/object-id";
+import { userCanAccessRoom } from "@/services/auction.service";
 
 export async function generateMetadata({
   params,
@@ -21,12 +21,12 @@ export async function generateMetadata({
     );
     const name = room?.name ? String(room.name) : roomId;
     return {
-      title: `${name} | Auction | FC26 Auction`,
+      title: `${name} | Auction`,
       description: `Live auction room for ${name}.`,
     };
   } catch {
     return {
-      title: `Auction Room | FC26 Auction`,
+      title: `Auction Room`,
     };
   }
 }
@@ -45,24 +45,9 @@ export default async function AuctionPage({  params,
 
   if (session.user.role !== "admin") {
     const db = await getDb();
-    const userObjectId = toObjectId(session.user.id);
-    const accessQuery = userObjectId
-      ? {
-          roomId,
-          canJoin: true,
-          $or: [{ userId: session.user.id }, { userId: userObjectId }],
-        }
-      : {
-          roomId,
-          userId: session.user.id,
-          canJoin: true,
-        };
+    const permitted = await userCanAccessRoom(db, roomId, session.user.id, "manager");
 
-    const permission = await db.collection("roomAccess").findOne({
-      ...accessQuery,
-    });
-
-    if (!permission) {
+    if (!permitted) {
       redirect(`/dashboard?joinDenied=1&roomId=${encodeURIComponent(roomId)}`);
     }
   }

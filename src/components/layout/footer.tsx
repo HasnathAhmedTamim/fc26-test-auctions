@@ -54,7 +54,7 @@ export function Footer() {
           </div>
         </div>
       </Container>
-      <Container className="mt-8 border-t border-white/10 pt-6 text-xs text-slate-500">
+      <Container className="mt-8 border-t border-white/10 pt-6 text-xs text-slate-400">
         © 2026 FC26 Auction
       </Container>
     </footer>

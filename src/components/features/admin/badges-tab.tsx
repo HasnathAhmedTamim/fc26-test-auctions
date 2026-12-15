@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { AdminTabSkeleton } from "@/components/features/admin/admin-tab-skeleton";
 import { useAdminPanelContext } from "./admin-panel-context";
-import { STATUS_STYLES } from "./constants";
 
 export function BadgesTab() {
   const ctx = useAdminPanelContext();
@@ -101,10 +99,9 @@ export function BadgesTab() {
               type="button"
               size="sm"
               variant="outline"
-              className="border-white/20 bg-transparent text-white hover:bg-white/10"
               onClick={() => ctx.fetchAchievements(ctx.achievementUserId)}
               disabled={ctx.achievementsLoading}
-            >
+>
               {ctx.achievementsLoading ? "Refreshing..." : "Refresh"}
             </Button>
           </div>
@@ -133,7 +130,7 @@ export function BadgesTab() {
                     <p className="text-xs text-slate-400">
                       {achievement.badgeType} • {new Date(achievement.awardedAt).toLocaleDateString()}
                     </p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-400">
                       Awarded to: {achievement.userName}
                       {achievement.userEmail ? ` (${achievement.userEmail})` : ""}
                     </p>
