@@ -224,3 +224,31 @@ Promote first admin in MongoDB:
 ```javascript
 db.users.updateOne({ email: "you@example.com" }, { $set: { role: "admin" } });
 ```
+
+## Maintenance scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run db:indexes` | Idempotently creates all indexes (also run at server boot). Unique-index failures on legacy duplicate data only log a warning. |
+| `node scripts/migrate-user-ids.mjs` | **Dry run (default, read-only).** Reports ObjectId-typed `userId` values and rows that would collide after normalization. |
+| `node scripts/migrate-user-ids.mjs --apply` | Merges colliding rows, converts `userId` to the canonical string form, then creates the unique indexes. Back up first. |
+
+Canonical `userId` form is the **string** of `users._id`; every write path uses `normalizeUserId` (`src/lib/db/user-id.mjs`). Reads still accept legacy ObjectIds until the migration is applied.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request (Node 20): `npm ci`, `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run test:integration`, `npm run build`. The build uses dummy `AUTH_SECRET` / `MONGODB_URI` values and needs no database.
+
+## Environment validation
+
+`src/lib/env.mjs` (Zod) validates `MONGODB_URI`, `AUTH_SECRET` (16+ chars, 32+ recommended), and optional `AUTH_URL` / `NEXT_PUBLIC_APP_URL` at server startup. Problems are listed together; `/health` reports 503 with the message.
+
+## Auction engine guarantees
+
+- **Exclusive settlement:** a sale is claimed atomically (`status -> settling`), so timer expiry, "Sold now" and double clicks cannot sell a player twice. `soldPlayers {roomId, playerId}` is unique as a last line of defence.
+- **Absolute deadlines:** `endsAt` is persisted; ticks never drift and rooms left live by a restart are re-armed (or paused) on boot.
+- **Atomic bids:** bids use an optimistic filter on the current bid and the `live` status, so late or racing bids are rejected.
+- **Admin roster edits are atomic:** add/remove/adjust use guarded `$push` / `$pull` / `$inc` (budget and squad limits checked by MongoDB), never whole-array overwrites, and keep `soldPlayers` in sync so manually added players cannot be re-auctioned.
+- **Access changes apply live:** revoking room access removes the manager's sockets from the room; presence is tracked per socket, so closing one tab does not count as leaving.
+- **Audit log survives room deletion.** Profile password changes require `currentPassword`.
+- One MongoClient per process, shared by Next.js and the Socket.IO server (`src/lib/db/shared.mjs`).
