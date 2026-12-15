@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/api/read-json";
 import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/roles";
@@ -31,7 +32,11 @@ export async function POST(request: NextRequest) {
   const access = await requireAdmin();
   if (!access.ok) return access.response;
 
-  const body = await request.json();
+  const parsedBody = await readJsonBody(request);
+
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const body = parsedBody.data;
   const name = String(body?.name ?? "").trim();
   const email = normalizeEmail(String(body?.email ?? ""));
   const password = String(body?.password ?? "");
@@ -68,7 +73,11 @@ export async function PATCH(request: NextRequest) {
   const access = await requireAdmin();
   if (!access.ok) return access.response;
 
-  const body = await request.json();
+  const parsedBody = await readJsonBody(request);
+
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const body = parsedBody.data;
   const userId = String(body?.userId ?? "").trim();
   const name = body?.name !== undefined ? String(body.name).trim() : undefined;
   const email = body?.email !== undefined ? normalizeEmail(String(body.email)) : undefined;
@@ -125,7 +134,11 @@ export async function DELETE(request: NextRequest) {
   const access = await requireAdmin();
   if (!access.ok) return access.response;
 
-  const body = await request.json();
+  const parsedBody = await readJsonBody(request);
+
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const body = parsedBody.data;
   const userId = String(body?.userId ?? "").trim();
 
   if (!userId) {

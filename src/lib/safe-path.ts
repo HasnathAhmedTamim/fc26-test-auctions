@@ -24,6 +24,19 @@ export function getSafePath(path?: string | string[]): string | undefined {
     return undefined;
   }
 
+  // Browsers treat backslashes as slashes and strip tabs/newlines, so "/\\evil.com" or "/\t/evil.com"
+  // can resolve to another origin. Reject backslashes, control chars, encoded backslashes and schemes.
+  if (/[\\\u0000-\u001f\u007f]/.test(value) || /%5c|%09|%0a|%0d/i.test(trimmed)) {
+    return undefined;
+  }
+
+  try {
+    const parsedUrl = new URL(trimmed, "http://safe-path.invalid");
+    if (parsedUrl.origin !== "http://safe-path.invalid") return undefined;
+  } catch {
+    return undefined;
+  }
+
   const pathname = normalizePathname(trimmed);
   if (AUTH_PATHS.has(pathname)) {
     return undefined;

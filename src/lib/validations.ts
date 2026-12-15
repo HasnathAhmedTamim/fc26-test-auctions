@@ -1,14 +1,21 @@
 import { z } from "zod";
 
 export const registerSchema = z.object({
-  name: z.string().min(3, "Name must be at least 3 characters"),
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  name: z.string().min(3, "Name must be at least 3 characters").max(60, "Name must be at most 60 characters"),
+  email: z.string().max(254, "Email is too long").email("Invalid email address"),
+  // bcrypt only uses the first 72 bytes, so longer passwords are rejected.
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(72, "Password must be at most 72 characters"),
 });
 
+// Login keeps the legacy 6-char minimum so existing accounts can still sign in.
 export const loginSchema = z.object({
-  email: z.string().email("Invalid email address"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  email: z.string().max(254, "Invalid email address").email("Invalid email address"),
+  password: z
+    .string()
+    .min(6, "Password must be at least 6 characters"),
 });
 
 function isValidFormationPattern(value: string) {

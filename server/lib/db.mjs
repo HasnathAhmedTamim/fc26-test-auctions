@@ -1,17 +1,8 @@
-import { MongoClient, ObjectId } from "mongodb";
+// Thin wrapper: all DB plumbing lives in src/lib/db/shared.mjs (shared with Next.js code).
+import { DB_NAME, connectSharedDb, toObjectId } from "../../src/lib/db/shared.mjs";
 
-export const DB_NAME = "fc26-auction";
-
-export function toObjectId(value) {
-  try {
-    return new ObjectId(value);
-  } catch {
-    return null;
-  }
-}
+export { DB_NAME, toObjectId };
 
 export async function connectDb(mongoUri) {
-  const client = new MongoClient(mongoUri);
-  await client.connect();
-  return { client, db: client.db(DB_NAME) };
+  return connectSharedDb(mongoUri);
 }

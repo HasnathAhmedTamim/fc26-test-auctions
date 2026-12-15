@@ -10,7 +10,11 @@ export async function GET() {
   }
 
   const db = await getDb();
-  const summary = await getDashboardSummary(db, session.user.id);
+  const summary = await getDashboardSummary(
+    db,
+    session.user.id,
+    session.user.role === "admin" ? "admin" : "manager"
+  );
 
   return NextResponse.json(summary);
 }

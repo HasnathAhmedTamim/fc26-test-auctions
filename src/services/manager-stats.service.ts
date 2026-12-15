@@ -1,5 +1,6 @@
 import { Db } from "mongodb";
-import { toObjectId } from "@/lib/db/object-id";
+import { normalizeUserId, userIdMatch } from "@/lib/db/user-id.mjs";
+import { notifyRoomLifecycle } from "@/lib/auction/runtime-bridge";
 import { findRoomById } from "@/services/auction.service";
 import { findPlayerById } from "@/services/player.service";
 import { findUserById } from "@/services/user.service";
@@ -28,6 +29,32 @@ async function createAuditEntry(
     message: input.message,
     createdAt: new Date().toISOString(),
   });
+}
+
+function isDuplicateKey(error: unknown) {
+  return (error as { code?: number })?.code === 11000;
+}
+
+// Creates the roster document if missing without touching existing data. All later edits are
+// targeted atomic operators, so they cannot clobber concurrent sales ($inc/$push by the socket runtime).
+async function ensureStatsDoc(db: Db, roomId: string, userId: string, userName: string) {
+  try {
+    await db.collection("managerStats").updateOne(
+      { roomId, userId: userIdMatch(userId) },
+      {
+        $setOnInsert: {
+          userId: normalizeUserId(userId),
+          userName,
+          budgetSpent: 0,
+          playersBought: [],
+          createdAt: new Date(),
+        },
+      },
+      { upsert: true }
+    );
+  } catch (error) {
+    if (!isDuplicateKey(error)) throw error;
+  }
 }
 
 export async function getManagerRoster(db: Db, roomId: string) {
@@ -105,9 +132,13 @@ export async function mutateManagerStats(
     return { ok: false as const, status: 404, error: "Room not found" };
   }
 
+  const userId = normalizeUserId(input.userId);
   const statsCollection = db.collection("managerStats");
-  const existingStat = await statsCollection.findOne({ roomId: input.roomId, userId: input.userId });
-  const user = await findUserById(db, input.userId);
+  const existingStat = await statsCollection.findOne({
+    roomId: input.roomId,
+    userId: userIdMatch(userId),
+  });
+  const user = await findUserById(db, userId);
   const userName = String(existingStat?.userName ?? user?.name ?? "Unknown Manager");
 
   if (input.action === "add") {
@@ -141,16 +172,7 @@ export async function mutateManagerStats(
       };
     }
 
-    const nextPlayersBought = [
-      ...((Array.isArray(existingStat?.playersBought) ? existingStat.playersBought : []) as ManagerPlayer[]),
-      {
-        playerId,
-        playerName: String(player.name ?? "Unknown Player"),
-        amount,
-      },
-    ];
     const nextBudgetSpent = Number(existingStat?.budgetSpent ?? 0) + amount;
-
     if (budgetLimit > 0 && nextBudgetSpent > budgetLimit) {
       return {
         ok: false as const,
@@ -159,25 +181,103 @@ export async function mutateManagerStats(
       };
     }
 
-    await statsCollection.updateOne(
-      { roomId: input.roomId, userId: input.userId },
-      {
-        $set: {
+    const current = room.currentPlayer as { id?: unknown } | null | undefined;
+    if (
+      current &&
+      String(current.id ?? "") === playerId &&
+      ["live", "paused", "settling"].includes(String(room.status))
+    ) {
+      return {
+        ok: false as const,
+        status: 409,
+        error: `${player.name} is currently being auctioned in this room.`,
+      };
+    }
+
+    // 1) Claim the player in soldPlayers so the auction can never sell them again.
+    const soldPlayers = db.collection("soldPlayers");
+    if (await soldPlayers.findOne({ roomId: input.roomId, playerId })) {
+      return { ok: false as const, status: 409, error: `${player.name} is already sold in this room.` };
+    }
+    try {
+      await soldPlayers.insertOne({
+        roomId: input.roomId,
+        playerId,
+        playerName: String(player.name ?? "Unknown Player"),
+        winnerId: userId,
+        winnerName: userName,
+        amount,
+        source: "admin",
+        createdAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      if (isDuplicateKey(error)) {
+        return { ok: false as const, status: 409, error: `${player.name} is already sold in this room.` };
+      }
+      throw error;
+    }
+
+    try {
+      // 2) Atomic, guarded push + inc. Guards are re-evaluated by MongoDB against the live
+      // document, so a sale that landed since our read is respected instead of overwritten.
+      await ensureStatsDoc(db, input.roomId, userId, userName);
+      const guards: Record<string, unknown>[] = [];
+      if (budgetLimit > 0) {
+        guards.push({ $lte: [{ $add: [{ $ifNull: ["$budgetSpent", 0] }, amount] }, budgetLimit] });
+      }
+      if (maxPlayers > 0) {
+        guards.push({ $lt: [{ $size: { $ifNull: ["$playersBought", []] } }, maxPlayers] });
+      }
+      const pushResult = await statsCollection.updateOne(
+        {
           roomId: input.roomId,
-          userId: input.userId,
-          userName,
-          budgetSpent: nextBudgetSpent,
-          playersBought: nextPlayersBought,
-          updatedAt: new Date(),
+          userId: userIdMatch(userId),
+          "playersBought.playerId": { $ne: playerId },
+          ...(guards.length ? { $expr: { $and: guards } } : {}),
         },
-        $setOnInsert: { createdAt: new Date() },
-      },
-      { upsert: true }
-    );
+        {
+          $push: {
+            playersBought: { playerId, playerName: String(player.name ?? "Unknown Player"), amount },
+          },
+          $inc: { budgetSpent: amount },
+          $set: { userId, updatedAt: new Date() },
+        } as never
+      );
+
+      if (!pushResult.matchedCount) {
+        // Guard failed: release the claim and explain why from the current document.
+        await soldPlayers.deleteOne({ roomId: input.roomId, playerId, winnerId: userId });
+        const fresh = await statsCollection.findOne({
+          roomId: input.roomId,
+          userId: userIdMatch(userId),
+        });
+        const freshBought = Array.isArray(fresh?.playersBought) ? fresh.playersBought : [];
+        if (freshBought.some((owned: { playerId?: string }) => String(owned.playerId ?? "") === playerId)) {
+          return { ok: false as const, status: 409, error: `${userName} already has ${player.name}` };
+        }
+        if (maxPlayers > 0 && freshBought.length >= maxPlayers) {
+          return {
+            ok: false as const,
+            status: 409,
+            error: `${userName} already reached the room squad limit (${maxPlayers}).`,
+          };
+        }
+        return {
+          ok: false as const,
+          status: 409,
+          error: `Cannot add ${player.name}. ${userName} would exceed room budget (${budgetLimit}).`,
+        };
+      }
+    } catch (error) {
+      await soldPlayers
+        .deleteOne({ roomId: input.roomId, playerId, winnerId: userId })
+        .catch(() => undefined);
+      throw error;
+    }
 
     await createAuditEntry(db, {
       roomId: input.roomId,
-      userId: input.userId,
+      userId,
       userName,
       action: "add",
       message: `Admin added ${player.name} to your squad for ${amount} coins.`,
@@ -196,7 +296,7 @@ export async function mutateManagerStats(
     const budgetLimit = Number(room.budget ?? 0);
     const newBudgetSpent = Math.max(0, currentSpent + adjustment);
 
-    if (budgetLimit > 0 && newBudgetSpent > budgetLimit) {
+    if (adjustment > 0 && budgetLimit > 0 && newBudgetSpent > budgetLimit) {
       return {
         ok: false as const,
         status: 409,
@@ -204,33 +304,48 @@ export async function mutateManagerStats(
       };
     }
 
-    await statsCollection.updateOne(
-      { roomId: input.roomId, userId: input.userId },
+    // Atomic pipeline update relative to the live value (floored at 0, capped by the room budget).
+    await ensureStatsDoc(db, input.roomId, userId, userName);
+    const adjusted = await statsCollection.findOneAndUpdate(
       {
-        $set: {
-          roomId: input.roomId,
-          userId: input.userId,
-          userName,
-          budgetSpent: newBudgetSpent,
-          updatedAt: new Date(),
-        },
-        $setOnInsert: { createdAt: new Date() },
+        roomId: input.roomId,
+        userId: userIdMatch(userId),
+        ...(adjustment > 0 && budgetLimit > 0
+          ? { $expr: { $lte: [{ $add: [{ $ifNull: ["$budgetSpent", 0] }, adjustment] }, budgetLimit] } }
+          : {}),
       },
-      { upsert: true }
+      [
+        {
+          $set: {
+            userId,
+            budgetSpent: { $max: [0, { $add: [{ $ifNull: ["$budgetSpent", 0] }, adjustment] }] },
+            updatedAt: new Date(),
+          },
+        },
+      ],
+      { returnDocument: "after" }
     );
+    if (!adjusted) {
+      return {
+        ok: false as const,
+        status: 409,
+        error: `Adjusted spent budget cannot exceed room budget (${budgetLimit}).`,
+      };
+    }
+    const settledBudgetSpent = Number(adjusted.budgetSpent ?? newBudgetSpent);
 
     const direction = adjustment >= 0 ? `+${adjustment}` : String(adjustment);
     await createAuditEntry(db, {
       roomId: input.roomId,
-      userId: input.userId,
+      userId,
       userName,
       action: "adjust-budget",
-      message: `Admin adjusted your spent budget by ${direction} coins. New spent total: ${newBudgetSpent}.`,
+      message: `Admin adjusted your spent budget by ${direction} coins. New spent total: ${settledBudgetSpent}.`,
     });
 
     return {
       ok: true as const,
-      message: `Budget adjusted (${direction}) → ${newBudgetSpent} spent for ${userName}`,
+      message: `Budget adjusted (${direction}) → ${settledBudgetSpent} spent for ${userName}`,
     };
   }
 
@@ -239,40 +354,76 @@ export async function mutateManagerStats(
   }
 
   const playerId = String(input.playerId ?? "");
-  const playersBought = Array.isArray(existingStat.playersBought)
+  const playersBought: ManagerPlayer[] = Array.isArray(existingStat.playersBought)
     ? [...existingStat.playersBought]
     : [];
   const playerIndex = playersBought.findIndex(
-    (owned: { playerId?: string }) => String(owned.playerId ?? "") === playerId
+    (owned) => String(owned.playerId ?? "") === playerId
   );
 
   if (playerIndex === -1) {
     return { ok: false as const, status: 404, error: "Player not found in roster" };
   }
 
-  const [removedPlayer] = playersBought.splice(playerIndex, 1);
-  const nextBudgetSpent = Math.max(
-    0,
-    Number(existingStat.budgetSpent ?? 0) - Number(removedPlayer?.amount ?? 0)
-  );
+  const removedPlayer = playersBought[playerIndex];
+  const removedAmount = Number(removedPlayer?.amount ?? 0);
+  const matching = playersBought.filter(
+    (owned) =>
+      String(owned.playerId ?? "") === playerId && Number(owned.amount ?? 0) === removedAmount
+  ).length;
 
-  await statsCollection.updateOne(
-    { roomId: input.roomId, userId: input.userId },
+  // Atomic pull + refund. The $expr asserts the roster still holds exactly what we read;
+  // otherwise a concurrent change happened and we report a conflict instead of guessing.
+  const pulled = await statsCollection.updateOne(
     {
-      $set: {
-        playersBought,
-        budgetSpent: nextBudgetSpent,
-        updatedAt: new Date(),
+      roomId: input.roomId,
+      userId: userIdMatch(userId),
+      $expr: {
+        $eq: [
+          {
+            $size: {
+              $filter: {
+                input: { $ifNull: ["$playersBought", []] },
+                cond: {
+                  $and: [
+                    { $eq: [{ $toString: "$$this.playerId" }, playerId] },
+                    { $eq: ["$$this.amount", removedAmount] },
+                  ],
+                },
+              },
+            },
+          },
+          matching,
+        ],
       },
-    }
+    },
+    {
+      $pull: { playersBought: { playerId, amount: removedAmount } },
+      $inc: { budgetSpent: -(removedAmount * matching) },
+      $set: { userId, updatedAt: new Date() },
+    } as never
   );
+  if (!pulled.matchedCount) {
+    return {
+      ok: false as const,
+      status: 409,
+      error: "Roster changed while removing the player. Refresh and try again.",
+    };
+  }
+  // Never leave a negative budget behind if legacy data was inconsistent.
+  await statsCollection.updateOne(
+    { roomId: input.roomId, userId: userIdMatch(userId), budgetSpent: { $lt: 0 } },
+    { $set: { budgetSpent: 0 } }
+  );
+  // Free the player so the auction can sell them again.
+  await db.collection("soldPlayers").deleteOne({ roomId: input.roomId, playerId });
 
   await createAuditEntry(db, {
     roomId: input.roomId,
-    userId: input.userId,
+    userId,
     userName,
     action: "remove",
-    message: `Admin removed ${removedPlayer.playerName} from your squad and refunded ${Number(removedPlayer?.amount ?? 0)} coins from spent budget.`,
+    message: `Admin removed ${removedPlayer.playerName} from your squad and refunded ${removedAmount * matching} coins from spent budget.`,
   });
 
   return {
@@ -294,8 +445,9 @@ export async function mutateRoomLifecycle(
   if (action === "end") {
     await db.collection("auctionRooms").updateOne(
       { roomId },
-      { $set: { status: "ended", updatedAt: new Date() } }
+      { $set: { status: "ended", endsAt: null, updatedAt: new Date() } }
     );
+    await notifyRoomLifecycle(roomId, "end");
     await createAuditEntry(db, {
       roomId,
       userId: "room",
@@ -315,10 +467,12 @@ export async function mutateRoomLifecycle(
         currentBid: 0,
         highestBidderId: null,
         highestBidderName: null,
+        endsAt: null,
         updatedAt: new Date(),
       },
     }
   );
+  await notifyRoomLifecycle(roomId, "reset");
   await createAuditEntry(db, {
     roomId,
     userId: "room",
@@ -334,7 +488,7 @@ export async function getManagerRoomState(db: Db, roomId: string, userId: string
   const room = await findRoomById(db, roomId);
   if (!room) return null;
 
-  const stats = await db.collection("managerStats").findOne({ roomId, userId });
+  const stats = await db.collection("managerStats").findOne({ roomId, userId: userIdMatch(userId) });
   const auditEntries = await db
     .collection("adminAuditLog")
     .find({ roomId, $or: [{ userId }, { userId: "room" }] })

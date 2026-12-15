@@ -1,32 +1,8 @@
-import { MongoClient, ServerApiVersion } from "mongodb";
-import { DB_NAME } from "@/lib/db/constants";
-
-const uri = process.env.MONGODB_URI;
-
-const globalForMongo = global as typeof globalThis & {
-  _mongoClient?: MongoClient;
-};
-
-function getClient() {
-  if (!uri) {
-    throw new Error("Please add MONGODB_URI to .env.local");
-  }
-
-  if (!globalForMongo._mongoClient) {
-    globalForMongo._mongoClient = new MongoClient(uri, {
-      serverApi: {
-        version: ServerApiVersion.v1,
-        strict: true,
-        deprecationErrors: true,
-      },
-    });
-  }
-
-  return globalForMongo._mongoClient;
-}
+import { DB_NAME, getSharedMongoClient } from "@/lib/db/shared.mjs";
 
 export async function getDb() {
-  const client = getClient();
+  // One MongoClient per process, shared with the custom Socket.IO server.
+  const client = getSharedMongoClient();
   await client.connect();
   return client.db(DB_NAME);
 }

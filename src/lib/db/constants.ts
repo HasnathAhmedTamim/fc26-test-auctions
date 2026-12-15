@@ -1,1 +1,1 @@
-export const DB_NAME = "fc26-auction";
+export { DB_NAME } from "@/lib/db/shared.mjs";

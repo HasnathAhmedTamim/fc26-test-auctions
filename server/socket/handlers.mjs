@@ -6,12 +6,60 @@ import {
   resolveSocketIdentity,
   validateBidAmount,
 } from "../../src/lib/auction-realtime-guards.mjs";
-import { toObjectId } from "../lib/db.mjs";
+import { createRateLimiter } from "../../src/lib/rate-limit.mjs";
+import { hasRoomAccess } from "../../src/lib/auction/room-access.mjs";
+import {
+  bidPayloadSchema,
+  parsePayload,
+  roomPayloadSchema,
+  setPlayerPayloadSchema,
+} from "./validation.mjs";
+
+const DEFAULT_EDITION = "fc24";
+
+function buildCurrentPlayer(doc, basePrice) {
+  const num = (value) => Number(value) || undefined;
+  return {
+    id: String(doc.playerId ?? doc.slug ?? doc.id),
+    name: String(doc.name ?? "Unknown"),
+    rating: Number(doc.rating) || 0,
+    position: String(doc.position || ""),
+    altPositions: Array.isArray(doc.altPositions)
+      ? doc.altPositions.map((item) => String(item))
+      : [],
+    club: String(doc.club || ""),
+    league: String(doc.league || ""),
+    nation: String(doc.nation || ""),
+    age: num(doc.age),
+    preferredFoot:
+      doc.preferredFoot === "Left" || doc.preferredFoot === "Right" ? doc.preferredFoot : undefined,
+    weakFoot: num(doc.weakFoot),
+    skillMoves: num(doc.skillMoves),
+    height: String(doc.height || ""),
+    weight: String(doc.weight || ""),
+    image: String(doc.image || ""),
+    cardImage: String(doc.cardImage || ""),
+    basePrice,
+    pace: num(doc.pace),
+    shooting: num(doc.shooting),
+    passing: num(doc.passing),
+    dribbling: num(doc.dribbling),
+    defending: num(doc.defending),
+    physicality: num(doc.physical ?? doc.physicality),
+    playstyles: Array.isArray(doc.playstyles)
+      ? doc.playstyles
+          .filter((item) => item?.name)
+          .map((item) => ({
+            name: String(item.name),
+            description: String(item.description || ""),
+            plus: Boolean(item.plus),
+          }))
+      : [],
+  };
+}
 
 export function registerAuctionHandlers(io, { db, getAuctionSettings, runtime }) {
   const {
-    roomTimers,
-    roomTimeLeft,
     roomOptOuts,
     roomBidCooldowns,
     getSocketUser,
@@ -27,14 +75,29 @@ export function registerAuctionHandlers(io, { db, getAuctionSettings, runtime })
     checkAllOptedOut,
     startRoomTimer,
     finalizeCurrentPlayerAsSold,
+    getRemainingSeconds,
   } = runtime;
 
+  // Max 30 bid attempts per socket per 10s, on top of the per-user bid cooldown.
+  const bidLimiter = createRateLimiter({ limit: 30, windowMs: 10_000 });
+
   io.on("connection", (socket) => {
-    socket.on("auction:join", async ({ roomId }) => {
-      if (!roomId) {
-        socket.emit("auction:error", { message: "roomId is required" });
-        return;
-      }
+    // Wrap handlers so a thrown DB error never becomes an unhandled rejection.
+    const on = (event, handler) => {
+      socket.on(event, async (...args) => {
+        try {
+          await handler(...args);
+        } catch (error) {
+          console.error(`Socket handler ${event} failed:`, error);
+          socket.emit("auction:error", { message: "Something went wrong. Please try again." });
+        }
+      });
+    };
+
+    on("auction:join", async (payload) => {
+      const parsed = parsePayload(roomPayloadSchema, payload, socket);
+      if (!parsed.ok) return;
+      const { roomId } = parsed.data;
 
       const socketUser = getSocketUser(socket);
       if (!socketUser) {
@@ -43,30 +106,14 @@ export function registerAuctionHandlers(io, { db, getAuctionSettings, runtime })
         return;
       }
 
-      if (socketUser.role !== "admin") {
-        const userObjectId = toObjectId(socketUser.id);
-        const accessQuery = userObjectId
-          ? {
-              roomId,
-              canJoin: true,
-              $or: [{ userId: socketUser.id }, { userId: userObjectId }],
-            }
-          : {
-              roomId,
-              userId: socketUser.id,
-              canJoin: true,
-            };
-
-        const roomAccess = await db.collection("roomAccess").findOne(accessQuery);
-
-        if (!roomAccess) {
-          socket.emit("auction:error", {
-            message: "You are not allowed to join this room. Ask admin for access.",
-          });
-          return;
-        }
+      if (
+        !(await hasRoomAccess(db, { roomId, userId: socketUser.id, role: socketUser.role }))
+      ) {
+        socket.emit("auction:error", {
+          message: "You are not allowed to join this room. Ask admin for access.",
+        });
+        return;
       }
-
       socket.join(roomId);
 
       if (socketUser.id) {
@@ -95,7 +142,7 @@ export function registerAuctionHandlers(io, { db, getAuctionSettings, runtime })
       const settings = await getAuctionSettings();
       const persistedTimer = Math.max(0, Number(room?.timer ?? settings.roundTimeSeconds));
       const timerForClient =
-        room?.status === "live" ? (roomTimeLeft.get(roomId) ?? persistedTimer) : persistedTimer;
+        room?.status === "live" ? getRemainingSeconds(roomId, room) : persistedTimer;
 
       socket.emit("auction:state", {
         roomId,
@@ -118,9 +165,13 @@ export function registerAuctionHandlers(io, { db, getAuctionSettings, runtime })
       });
     });
 
-    socket.on("auction:bid", async (payload) => {
-      if (!payload?.roomId) {
-        socket.emit("auction:error", { message: "roomId is required" });
+    on("auction:bid", async (rawPayload) => {
+      const parsed = parsePayload(bidPayloadSchema, rawPayload, socket);
+      if (!parsed.ok) return;
+      const payload = parsed.data;
+
+      if (!bidLimiter.check(socket.id).ok) {
+        socket.emit("auction:error", { message: "Too many bids. Slow down." });
         return;
       }
 
@@ -249,13 +300,12 @@ export function registerAuctionHandlers(io, { db, getAuctionSettings, runtime })
       });
     });
 
-    socket.on("auction:start", async ({ roomId }) => {
-      if (!requireSocketAdmin(socket)) return;
+    on("auction:start", async (payload) => {
+      if (!(await requireSocketAdmin(socket))) return;
 
-      if (!roomId) {
-        socket.emit("auction:error", { message: "roomId is required" });
-        return;
-      }
+      const parsed = parsePayload(roomPayloadSchema, payload, socket);
+      if (!parsed.ok) return;
+      const { roomId } = parsed.data;
 
       if (!ensureSocketJoinedRoom(socket, roomId)) return;
 
@@ -272,63 +322,73 @@ export function registerAuctionHandlers(io, { db, getAuctionSettings, runtime })
         return;
       }
 
-      if (room.status === "sold" || room.status === "ended") {
-        socket.emit("auction:error", { message: "Set next player before starting" });
+      if (room.status !== "waiting" && room.status !== "paused") {
+        socket.emit("auction:error", {
+          message:
+            room.status === "live"
+              ? "Auction is already live"
+              : "Set next player before starting",
+        });
         return;
       }
 
       const startTime =
         room.status === "paused"
-          ? (roomTimeLeft.get(roomId) ?? room.timer ?? settings.roundTimeSeconds)
+          ? Math.max(1, Number(room.timer) || settings.roundTimeSeconds)
           : settings.roundTimeSeconds;
+      const endsAt = new Date(Date.now() + startTime * 1000);
 
-      await db.collection("auctionRooms").updateOne(
-        { roomId },
-        { $set: { status: "live", timer: startTime, updatedAt: new Date() } }
+      // Atomic transition: only one start wins, and the deadline is stored with the status.
+      const started = await db.collection("auctionRooms").updateOne(
+        { roomId, status: room.status, currentPlayer: { $ne: null } },
+        { $set: { status: "live", timer: startTime, endsAt, updatedAt: new Date() } }
       );
-
-      io.to(roomId).emit("auction:started", { status: "live", timer: startTime });
-      await startRoomTimer(roomId, startTime);
-    });
-
-    socket.on("auction:pause", async ({ roomId }) => {
-      if (!requireSocketAdmin(socket)) return;
-
-      if (!roomId) {
-        socket.emit("auction:error", { message: "roomId is required" });
+      if (!started.modifiedCount) {
+        socket.emit("auction:error", { message: "Auction state changed. Please try again." });
         return;
       }
+
+      io.to(roomId).emit("auction:started", { status: "live", timer: startTime });
+      await startRoomTimer(roomId, startTime, endsAt);
+    });
+
+    on("auction:pause", async (payload) => {
+      if (!(await requireSocketAdmin(socket))) return;
+
+      const parsed = parsePayload(roomPayloadSchema, payload, socket);
+      if (!parsed.ok) return;
+      const { roomId } = parsed.data;
 
       if (!ensureSocketJoinedRoom(socket, roomId)) return;
 
       const room = await db.collection("auctionRooms").findOne({ roomId });
-      const settings = await getAuctionSettings();
       if (!room || room.status !== "live") {
         socket.emit("auction:error", { message: "Auction is not live" });
         return;
       }
 
-      const remaining = roomTimeLeft.get(roomId) ?? room.timer ?? settings.roundTimeSeconds;
-      if (roomTimers.has(roomId)) {
-        clearInterval(roomTimers.get(roomId));
-        roomTimers.delete(roomId);
-      }
+      // Freeze the remaining time from the absolute deadline, then stop the interval.
+      const remaining = getRemainingSeconds(roomId, room);
+      clearRoomTimer(roomId);
 
-      await db.collection("auctionRooms").updateOne(
-        { roomId },
-        { $set: { status: "paused", timer: remaining, updatedAt: new Date() } }
+      const paused = await db.collection("auctionRooms").updateOne(
+        { roomId, status: "live" },
+        { $set: { status: "paused", timer: remaining, endsAt: null, updatedAt: new Date() } }
       );
+      if (!paused.modifiedCount) {
+        socket.emit("auction:error", { message: "Auction is not live" });
+        return;
+      }
 
       io.to(roomId).emit("auction:paused", { status: "paused", timer: remaining });
     });
 
-    socket.on("auction:sold-now", async ({ roomId }) => {
-      if (!requireSocketAdmin(socket)) return;
+    on("auction:sold-now", async (payload) => {
+      if (!(await requireSocketAdmin(socket))) return;
 
-      if (!roomId) {
-        socket.emit("auction:error", { message: "roomId is required" });
-        return;
-      }
+      const parsed = parsePayload(roomPayloadSchema, payload, socket);
+      if (!parsed.ok) return;
+      const { roomId } = parsed.data;
 
       if (!ensureSocketJoinedRoom(socket, roomId)) return;
 
@@ -346,14 +406,15 @@ export function registerAuctionHandlers(io, { db, getAuctionSettings, runtime })
       await finalizeCurrentPlayerAsSold(roomId, socket);
     });
 
-    socket.on("auction:set-player", async ({ roomId, player }) => {
-      if (!requireSocketAdmin(socket)) return;
-      if (!roomId) {
-        socket.emit("auction:error", { message: "roomId is required" });
-        return;
-      }
+    on("auction:set-player", async (payload) => {
+      if (!(await requireSocketAdmin(socket))) return;
+
+      const parsed = parsePayload(setPlayerPayloadSchema, payload, socket);
+      if (!parsed.ok) return;
+      const { roomId } = parsed.data;
+      const requestedPlayerId = String(parsed.data.playerId ?? parsed.data.player?.id);
+
       if (!ensureSocketJoinedRoom(socket, roomId)) return;
-      if (!player?.id || !player?.name) return;
 
       const settings = await getAuctionSettings();
 
@@ -368,19 +429,34 @@ export function registerAuctionHandlers(io, { db, getAuctionSettings, runtime })
         return;
       }
 
-      if (room.status === "live") {
+      if (room.status === "live" || room.status === "settling") {
         socket.emit("auction:error", { message: "Pause the auction before changing player." });
         return;
       }
 
+      // Never trust client-supplied player data: load it from the active edition.
+      const editionDoc = await db.collection("settings").findOne({ key: "activePlayerEdition" });
+      const edition = typeof editionDoc?.value === "string" && editionDoc.value ? editionDoc.value : DEFAULT_EDITION;
+      const playerDoc = await db.collection("players").findOne({
+        edition,
+        $or: [{ playerId: requestedPlayerId }, { slug: requestedPlayerId }, { id: requestedPlayerId }],
+      });
+      if (!playerDoc) {
+        socket.emit("auction:error", { message: "Player not found in the active edition." });
+        return;
+      }
+
+      const basePrice = Number(playerDoc.basePrice ?? playerDoc.price) || settings.bidIncrement;
+      const currentPlayer = buildCurrentPlayer(playerDoc, basePrice);
+
       const alreadySold = await db.collection("soldPlayers").findOne({
         roomId,
-        playerId: String(player.id),
+        playerId: currentPlayer.id,
       });
 
       if (alreadySold) {
         socket.emit("auction:error", {
-          message: `${player.name} has already been sold in this room.`,
+          message: `${currentPlayer.name} has already been sold in this room.`,
         });
         return;
       }
@@ -389,72 +465,41 @@ export function registerAuctionHandlers(io, { db, getAuctionSettings, runtime })
       clearRoomOptOuts(roomId);
       clearRoomBidCooldowns(roomId);
 
-      const basePrice = Number(player.basePrice) || settings.bidIncrement;
+      const startingBid = Math.max(0, basePrice - settings.bidIncrement);
 
-      await db.collection("auctionRooms").updateOne(
-        { roomId },
+      const updated = await db.collection("auctionRooms").updateOne(
+        { roomId, status: { $in: ["waiting", "paused", "sold"] } },
         {
           $set: {
-            currentPlayer: {
-              id: String(player.id),
-              name: String(player.name),
-              rating: Number(player.rating) || 0,
-              position: String(player.position || ""),
-              altPositions: Array.isArray(player.altPositions)
-                ? player.altPositions.map((item) => String(item))
-                : [],
-              club: String(player.club || ""),
-              league: String(player.league || ""),
-              nation: String(player.nation || ""),
-              age: Number(player.age) || undefined,
-              preferredFoot: player.preferredFoot === "Left" ? "Left" : "Right",
-              weakFoot: Number(player.weakFoot) || 4,
-              skillMoves: Number(player.skillMoves) || 4,
-              height: String(player.height || ""),
-              weight: String(player.weight || ""),
-              image: String(player.image || ""),
-              cardImage: String(player.cardImage || ""),
-              basePrice,
-              pace: Number(player.pace) || undefined,
-              shooting: Number(player.shooting) || undefined,
-              passing: Number(player.passing) || undefined,
-              dribbling: Number(player.dribbling) || undefined,
-              defending: Number(player.defending) || undefined,
-              physicality: Number(player.physicality) || undefined,
-              playstyles: Array.isArray(player.playstyles)
-                ? player.playstyles
-                    .filter((item) => item?.name)
-                    .map((item) => ({
-                      name: String(item.name),
-                      description: String(item.description || ""),
-                      plus: Boolean(item.plus),
-                    }))
-                : [],
-            },
-            currentBid: Math.max(0, basePrice - settings.bidIncrement),
+            currentPlayer,
+            currentBid: startingBid,
             status: "waiting",
             highestBidderId: null,
             highestBidderName: null,
             timer: settings.roundTimeSeconds,
+            endsAt: null,
             updatedAt: new Date(),
           },
         }
       );
-
-      io.to(roomId).emit("auction:player-set", {
-        player,
-        currentBid: Math.max(0, basePrice - settings.bidIncrement),
-      });
-    });
-
-    socket.on("auction:opt-out", async ({ roomId }) => {
-      if (!roomId) {
-        socket.emit("auction:error", { message: "roomId is required" });
+      if (!updated.modifiedCount) {
+        socket.emit("auction:error", { message: "Auction state changed. Please try again." });
         return;
       }
 
+      io.to(roomId).emit("auction:player-set", {
+        player: currentPlayer,
+        currentBid: startingBid,
+      });
+    });
+
+    on("auction:opt-out", async (payload) => {
+      const parsed = parsePayload(roomPayloadSchema, payload, socket);
+      if (!parsed.ok) return;
+      const { roomId } = parsed.data;
+
       const socketUser = getSocketUser(socket);
-      if (!socketUser || !roomId) return;
+      if (!socketUser) return;
 
       if (!canPlaceBid(socketUser)) {
         socket.emit("auction:error", { message: "Only managers can opt out." });
@@ -462,6 +507,14 @@ export function registerAuctionHandlers(io, { db, getAuctionSettings, runtime })
       }
 
       if (!(await ensureSocketRoomAccess(socket, roomId))) {
+        return;
+      }
+
+      const roomForOptOut = await db
+        .collection("auctionRooms")
+        .findOne({ roomId }, { projection: { status: 1 } });
+      if (roomForOptOut?.status !== "live") {
+        socket.emit("auction:error", { message: "You can only opt out while the auction is live." });
         return;
       }
 
@@ -478,23 +531,24 @@ export function registerAuctionHandlers(io, { db, getAuctionSettings, runtime })
         userName: userName ?? "Unknown",
       });
 
-      checkAllOptedOut(roomId);
+      await checkAllOptedOut(roomId);
     });
 
     socket.on("disconnect", () => {
       const affectedRooms = removeSocketFromRooms(socket.id);
       for (const roomId of affectedRooms) {
-        checkAllOptedOut(roomId);
+        checkAllOptedOut(roomId).catch((error) => {
+          console.error(`checkAllOptedOut failed for room ${roomId}:`, error);
+        });
       }
     });
 
-    socket.on("auction:skip", async ({ roomId }) => {
-      if (!requireSocketAdmin(socket)) return;
+    on("auction:skip", async (payload) => {
+      if (!(await requireSocketAdmin(socket))) return;
 
-      if (!roomId) {
-        socket.emit("auction:error", { message: "roomId is required" });
-        return;
-      }
+      const parsed = parsePayload(roomPayloadSchema, payload, socket);
+      if (!parsed.ok) return;
+      const { roomId } = parsed.data;
 
       if (!ensureSocketJoinedRoom(socket, roomId)) return;
 
@@ -515,12 +569,17 @@ export function registerAuctionHandlers(io, { db, getAuctionSettings, runtime })
         return;
       }
 
+      if (room.status === "settling") {
+        socket.emit("auction:error", { message: "Player is being settled." });
+        return;
+      }
+
       clearRoomTimer(roomId);
       clearRoomOptOuts(roomId);
       clearRoomBidCooldowns(roomId);
 
-      await db.collection("auctionRooms").updateOne(
-        { roomId },
+      const skipResult = await db.collection("auctionRooms").updateOne(
+        { roomId, status: { $nin: ["settling", "ended"] }, currentPlayer: { $ne: null } },
         {
           $set: {
             status: "waiting",
@@ -529,10 +588,16 @@ export function registerAuctionHandlers(io, { db, getAuctionSettings, runtime })
             highestBidderId: null,
             highestBidderName: null,
             timer: settings.roundTimeSeconds,
+            endsAt: null,
             updatedAt: new Date(),
           },
         }
       );
+
+      if (skipResult.modifiedCount === 0) {
+        socket.emit("auction:error", { message: "Could not skip: the room state changed. Try again." });
+        return;
+      }
 
       io.to(roomId).emit("auction:skipped", {});
     });

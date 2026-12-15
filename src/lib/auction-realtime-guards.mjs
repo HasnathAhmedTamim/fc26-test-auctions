@@ -71,13 +71,15 @@ export function validateBidAmount(amount, currentBid, increment = BID_INCREMENT)
   };
 }
 
-export function buildAtomicBidFilter(roomId, expectedCurrentBid) {
-  // Optimistic concurrency guard: update succeeds only if currentBid is unchanged.
+export function buildAtomicBidFilter(roomId, expectedCurrentBid, now = new Date()) {
+  // Optimistic concurrency guard: update succeeds only if currentBid is unchanged
+  // and the round deadline (endsAt) has not passed. Legacy rooms without endsAt still match.
   return {
     roomId,
     status: "live",
     currentBid: Number(expectedCurrentBid ?? 0),
     currentPlayer: { $ne: null },
+    $or: [{ endsAt: null }, { endsAt: { $gt: now } }],
   };
 }
 

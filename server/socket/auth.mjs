@@ -1,7 +1,11 @@
 import { getToken } from "next-auth/jwt";
 
-function usesSecureCookies() {
-  if (process.env.NODE_ENV === "production") return true;
+// NextAuth names the session cookie by the request protocol: "__Secure-" prefix on HTTPS
+// (Render), plain on http://localhost. Pick the variant the browser actually sent, so live
+// auctions work both in production behind HTTPS and with `npm start` on localhost.
+function usesSecureCookies(cookieHeader) {
+  if (cookieHeader.includes("__Secure-authjs.session-token")) return true;
+  if (/(^|;\s*)authjs\.session-token/.test(cookieHeader)) return false;
 
   const baseUrl =
     process.env.AUTH_URL ??
@@ -10,20 +14,21 @@ function usesSecureCookies() {
     process.env.RENDER_EXTERNAL_URL ??
     "";
 
-  return baseUrl.startsWith("https://");
+  return process.env.NODE_ENV === "production" || baseUrl.startsWith("https://");
 }
 
 export function createSocketAuthMiddleware() {
   return async (socket, nextAuthDone) => {
     try {
+      const cookie = socket.handshake.headers?.cookie ?? "";
       const token = await getToken({
         req: {
           headers: {
-            cookie: socket.handshake.headers?.cookie ?? "",
+            cookie,
           },
         },
         secret: process.env.AUTH_SECRET,
-        secureCookie: usesSecureCookies(),
+        secureCookie: usesSecureCookies(cookie),
       });
 
       if (!token?.sub) {

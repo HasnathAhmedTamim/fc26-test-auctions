@@ -1,5 +1,6 @@
 import { Db, ObjectId } from "mongodb";
 import { toObjectId } from "@/lib/db/object-id";
+import { normalizeUserId } from "@/lib/db/user-id.mjs";
 import { buildUserIdQuery } from "@/lib/db/user-query";
 import { findUserById } from "@/services/user.service";
 
@@ -88,7 +89,7 @@ export async function awardAchievement(
   const nowIso = new Date().toISOString();
 
   await db.collection("userAchievements").insertOne({
-    userId: payload.userId,
+    userId: normalizeUserId(payload.userId),
     userName: String(user.name ?? "Unknown Manager"),
     userEmail: String(user.email ?? ""),
     tournamentId: payload.tournamentId,
@@ -102,7 +103,7 @@ export async function awardAchievement(
 
   await db.collection("adminAuditLog").insertOne({
     roomId: "tournament",
-    userId: payload.userId,
+    userId: normalizeUserId(payload.userId),
     userName: String(user.name ?? "Unknown Manager"),
     action: "achievement-award",
     message: `Admin awarded ${payload.badgeType} badge for ${payload.tournamentName} (${payload.tournamentId}).`,

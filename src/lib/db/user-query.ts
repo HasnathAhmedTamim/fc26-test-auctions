@@ -1,12 +1,10 @@
-import { toObjectId } from "@/lib/db/object-id";
+import { userIdMatch } from "@/lib/db/user-id.mjs";
 
+/** Tolerant filter matching both canonical string and legacy ObjectId userId values. */
 export function buildUserIdQuery(userId: string) {
-  const objectId = toObjectId(userId);
-  if (!objectId) {
-    return { userId };
+  const match = userIdMatch(userId);
+  if (typeof match === "string") {
+    return { userId: match };
   }
-
-  return {
-    $or: [{ userId }, { userId: objectId }],
-  };
+  return { $or: (match as { $in: unknown[] }).$in.map((value: unknown) => ({ userId: value })) };
 }

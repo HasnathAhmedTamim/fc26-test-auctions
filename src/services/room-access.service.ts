@@ -1,5 +1,6 @@
 import { Db } from "mongodb";
-import { toObjectId } from "@/lib/db/object-id";
+import { normalizeUserId, userIdMatch } from "@/lib/db/user-id.mjs";
+import { notifyRoomAccessRevoked } from "@/lib/auction/runtime-bridge";
 import { findUserById } from "@/services/user.service";
 
 export async function getRoomAccessManagers(db: Db, roomId: string) {
@@ -36,29 +37,31 @@ export async function bulkSetRoomAccess(
     return { message: "No managers found" };
   }
 
-  await Promise.all(
-    users.map(async (user) => {
-      const stringUserId = String(user._id);
-
-      await db.collection("roomAccess").updateOne(
-        { roomId, userId: stringUserId },
-        {
-          $set: {
-            roomId,
-            userId: stringUserId,
-            canJoin: nextCanJoin,
-            updatedAt: new Date(),
+  const now = new Date();
+  // One round trip. Legacy ObjectId-typed rows are matched (and normalized to string) by the filter.
+  await db.collection("roomAccess").bulkWrite(
+    users.map((user) => {
+      const stringUserId = normalizeUserId(user._id);
+      return {
+        updateMany: {
+          filter: { roomId, userId: userIdMatch(stringUserId) },
+          update: {
+            $set: { canJoin: nextCanJoin, updatedAt: now },
+            $setOnInsert: { roomId, userId: stringUserId, createdAt: now },
           },
-          $setOnInsert: {
-            createdAt: new Date(),
-          },
+          // Only create a canonical string row when granting and nothing matched.
+          upsert: nextCanJoin,
         },
-        { upsert: true }
-      );
-
-      await db.collection("roomAccess").deleteMany({ roomId, userId: user._id });
-    })
+      };
+    }),
+    { ordered: false }
   );
+  if (!nextCanJoin) {
+    await notifyRoomAccessRevoked(
+      roomId,
+      users.map((user) => normalizeUserId(user._id))
+    );
+  }
 
   await db.collection("adminAuditLog").insertOne({
     roomId,
@@ -82,32 +85,26 @@ export async function setRoomAccess(
   userId: string,
   canJoin: boolean
 ) {
-  const userObjectId = toObjectId(userId);
-  const user = userObjectId
-    ? await findUserById(db, userId)
-    : null;
+  userId = normalizeUserId(userId);
+  const user = await findUserById(db, userId);
 
   if (!user || user.role !== "manager") {
     return { ok: false as const, status: 404, error: "Manager not found" };
   }
 
-  await db.collection("roomAccess").updateOne(
-    userObjectId
-      ? { roomId, $or: [{ userId }, { userId: userObjectId }] }
-      : { roomId, userId },
+  // Update every matching row (string or legacy ObjectId userId); upsert only when granting.
+  await db.collection("roomAccess").updateMany(
+    { roomId, userId: userIdMatch(userId) },
     {
-      $set: {
-        roomId,
-        userId,
-        canJoin,
-        updatedAt: new Date(),
-      },
-      $setOnInsert: {
-        createdAt: new Date(),
-      },
+      $set: { canJoin, updatedAt: new Date() },
+      $setOnInsert: { roomId, userId, createdAt: new Date() },
     },
-    { upsert: true }
+    { upsert: canJoin }
   );
+
+  if (!canJoin) {
+    await notifyRoomAccessRevoked(roomId, [userId]);
+  }
 
   await db.collection("adminAuditLog").insertOne({
     roomId,

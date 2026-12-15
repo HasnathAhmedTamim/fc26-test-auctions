@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/api/read-json";
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/roles";
@@ -24,7 +25,11 @@ export async function POST(req: Request) {
   const access = await requireAdmin();
   if (!access.ok) return access.response;
 
-  const raw = await req.json();
+  const parsedBody = await readJsonBody(req);
+
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const raw = parsedBody.data;
   const parsed = createTournamentSchema.safeParse({
     name: String(raw?.name ?? "").trim(),
     status: raw?.status,
@@ -56,7 +61,11 @@ export async function PATCH(req: Request) {
   const access = await requireAdmin();
   if (!access.ok) return access.response;
 
-  const raw = await req.json();
+  const parsedBody = await readJsonBody(req);
+
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const raw = parsedBody.data;
   const parsed = updateTournamentSchema.safeParse({
     id: String(raw?.id ?? "").trim(),
     name: String(raw?.name ?? "").trim(),
@@ -92,7 +101,11 @@ export async function DELETE(req: Request) {
   const access = await requireAdmin();
   if (!access.ok) return access.response;
 
-  const raw = await req.json();
+  const parsedBody = await readJsonBody(req);
+
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const raw = parsedBody.data;
   const id = String(raw?.id ?? "").trim();
 
   if (!id) {

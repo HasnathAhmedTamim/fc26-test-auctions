@@ -1,3 +1,4 @@
+import { readJsonBody } from "@/lib/api/read-json";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/mongodb";
 import { requireAdmin } from "@/lib/roles";
@@ -20,7 +21,11 @@ export async function POST(req: Request) {
   const access = await requireAdmin();
   if (!access.ok) return access.response;
 
-  const body = await req.json();
+  const parsedBody = await readJsonBody(req);
+
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const body = parsedBody.data;
   const edition = String(body?.edition ?? "").trim().toLowerCase();
   if (!edition) {
     return NextResponse.json({ error: "Edition is required" }, { status: 400 });

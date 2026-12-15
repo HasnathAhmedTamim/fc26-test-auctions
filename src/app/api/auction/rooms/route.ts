@@ -1,7 +1,9 @@
+import { readJsonBody } from "@/lib/api/read-json";
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { auth } from "@/auth";
 import { requireAdmin } from "@/lib/roles";
+import { notifyRoomLifecycle } from "@/lib/auction/runtime-bridge";
 import { getDb } from "@/lib/mongodb";
 import { getAuctionRuntimeSettings } from "@/lib/auction-settings";
 import {
@@ -37,7 +39,11 @@ export async function POST(req: Request) {
   const access = await requireAdmin();
   if (!access.ok) return access.response;
 
-  const body = await req.json();
+  const parsedBody = await readJsonBody(req);
+
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const body = parsedBody.data;
   const { name, budget, maxPlayers } = body;
   const parsedBudget = Number(budget);
   const parsedMaxPlayers = Number(maxPlayers);
@@ -73,7 +79,11 @@ export async function DELETE(req: Request) {
   const access = await requireAdmin();
   if (!access.ok) return access.response;
 
-  const body = await req.json();
+  const parsedBody = await readJsonBody(req);
+
+  if (!parsedBody.ok) return parsedBody.response;
+
+  const body = parsedBody.data;
   const roomId = String(body?.roomId ?? "").trim();
 
   if (!roomId) {
@@ -86,8 +96,8 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "Room not found" }, { status: 404 });
   }
 
+  await notifyRoomLifecycle(roomId, "delete");
   await deleteRoomCascade(db, roomId);
-  await db.collection("adminAuditLog").deleteMany({ roomId });
 
   return NextResponse.json({ ok: true, message: "Room deleted" });
 }

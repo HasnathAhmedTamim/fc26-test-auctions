@@ -1,5 +1,5 @@
 import { Db } from "mongodb";
-import { toObjectId } from "@/lib/db/object-id";
+import { hasRoomAccess, listAccessibleRoomIds } from "@/lib/auction/room-access.mjs";
 
 export async function findRoomById(db: Db, roomId: string) {
   return db.collection("auctionRooms").findOne({ roomId });
@@ -11,19 +11,7 @@ export async function listAccessibleRooms(db: Db, userId: string, role: "admin" 
     return rooms;
   }
 
-  const userObjectId = toObjectId(userId);
-  const accessQuery = userObjectId
-    ? {
-        canJoin: true,
-        $or: [{ userId }, { userId: userObjectId }],
-      }
-    : {
-        userId,
-        canJoin: true,
-      };
-
-  const accessRows = await db.collection("roomAccess").find(accessQuery).toArray();
-  const roomIds = [...new Set(accessRows.map((row) => String(row.roomId)))];
+  const roomIds = await listAccessibleRoomIds(db, userId);
 
   if (!roomIds.length) return [];
 
@@ -40,23 +28,7 @@ export async function userCanAccessRoom(
   userId: string,
   role: "admin" | "manager"
 ) {
-  if (role === "admin") return true;
-
-  const userObjectId = toObjectId(userId);
-  const accessQuery = userObjectId
-    ? {
-        roomId,
-        canJoin: true,
-        $or: [{ userId }, { userId: userObjectId }],
-      }
-    : {
-        roomId,
-        userId,
-        canJoin: true,
-      };
-
-  const access = await db.collection("roomAccess").findOne(accessQuery);
-  return Boolean(access);
+  return hasRoomAccess(db, { roomId, userId, role });
 }
 
 export async function createRoom(
